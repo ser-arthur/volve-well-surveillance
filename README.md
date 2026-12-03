@@ -1,0 +1,62 @@
+# Volve Well Surveillance
+
+Which of the Volve field's daily well readings can be trusted, and why.
+
+Volve is an oil field in the Norwegian North Sea, operated by Statoil, now Equinor. It produced from February 2008 to September 2016, and in 2018 Equinor released its data to the public. The daily production file has a row per well per day for seven wells: hours on stream, downhole and wellhead pressures and temperatures, choke opening, and the oil, gas and water booked to each well.
+
+Not every number in that file is a reading. F-12's downhole gauge failed in October 2010 and reported zero for the next six years. A gauge that worked for part of a day reports an average that counts the missing hours as zero. The tubing pressure drop is calculated from the downhole gauge, so after the failure it equals the wellhead pressure. And for much of the field's life, gas was booked to the wells by one field-wide ratio.
+
+This project gives every reading two labels: what the well was doing that day, and whether the reading can be used, with the reasons.
+
+**Status:** first version in progress. Rules R1 to R9 are built and tested. Rules R10 to R14 and the scoring follow: against faults planted in clean stretches of data, and against a blind review of a sample of days by an engineer.
+
+## The labels
+
+**Context**, one per well and day:
+
+| Context | Meaning |
+|---|---|
+| `flowing` | Produced for the whole day |
+| `flowing_part` | Produced for part of the day |
+| `injecting` | Injected water for the whole day |
+| `injecting_part` | Injected water for part of the day |
+| `shut_in` | Zero hours on stream and no volume |
+| `before_start` | Rows from before the well's first volume |
+| `empty_row` | A row with nothing recorded in it |
+| `no_row` | A date the file leaves out |
+
+**Trust**, one per reading:
+
+| Trust | Meaning |
+|---|---|
+| `valid` | Passes every rule for its channel |
+| `missing` | No value recorded |
+| `not_fitted` | The well never reports this channel in its role that day |
+| `failed` | The instrument gave no reading |
+| `suspect` | The value may be wrong |
+| `from_failed_input` | Calculated from a reading that failed or is suspect |
+| `allocated` | A volume booked by a field-wide factor |
+
+Every label other than `valid`, `missing` and `not_fitted` comes with the reasons that set it. The rules and their evidence are in [docs/rules.md](docs/rules.md).
+
+## Run it
+
+Python 3.12 or later.
+
+```
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m surveillance
+pytest
+```
+
+`python -m surveillance` writes the table to `output/trust.parquet`, one row per well, day and reading, and prints a count of readings by channel and trust.
+
+## Data and licence
+
+The data is from the Volve field, made available by Equinor and the Volve licence partners under the [Equinor Open Data Licence](https://www.equinor.com/content/dam/statoil/documents/what-we-do/Equinor-HRS-Terms-and-conditions-for-licence-to-data-Volve.pdf). The file in `data/` remains under that licence.
+
+The code is under the Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+The production dashboard built on the same data is at [ser-arthur/volve-field-data-analysis](https://github.com/ser-arthur/volve-field-data-analysis).

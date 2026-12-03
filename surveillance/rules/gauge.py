@@ -1,0 +1,169 @@
+"""Rules R1 to R6: the downhole gauge, and zeros and held values at the wellhead.
+
+The downhole gauge reports pressure and temperature together, so a fault in one
+day's average affects both, and most rules here flag both channels.
+
+R1 failed: zero from the day after the last positive pressure reading to the end
+of the record, for at least FAILED_MIN_DAYS days.
+R2 dropout: a zero that can't be a reading. Downhole pressure and temperature
+are never zero in a well. Wellhead temperature is never exactly 0 °C. Wellhead
+pressure can fall to zero when a shut-in well is bled down, so a zero counts
+only while the well is on stream or when the wellhead temperature is zero too.
+R3 held value: the same value, to HELD_DECIMALS places, on at least
+HELD_MIN_REPEATS consecutive days after the first. A working instrument's daily
+average always moves. The first day of the run is kept. The choke is a setting
+and holds legitimately, so it is left out.
+R4 part-day outage: pressure and temperature both sit at the same fraction of
+the previous day's reading, or the next day's. That is the signature of a gauge
+that stopped or came back part-way through the day while the missing hours
+counted as zero. A well's own response never moves both by the same fraction:
+shutting in raises the pressure while the temperature falls.
+R5 commissioning: gauge readings before the well's first day of production.
+Gauges come on part-way through days while a well is brought into service.
+R6 cold reading: on a working gauge, a temperature more than COLD_MARGIN below
+what is usual for the well in the same state. Shut in, the reference is the
+well's median shut-in temperature, which catches the cold fluid pumped in to
+kill a well. Flowing, it is the median of the well's previous
+FLOWING_WINDOW of flowing readings, so a slow change over years isn't flagged.
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from surveillance.context import FLOWING, FLOWING_PART
+from surveillance.rules import collect, finding_rows
+
+FAILED_MIN_DAYS = 30
+HELD_DECIMALS = 3
+HELD_MIN_REPEATS = 2
+HELD_CHANNELS = ["dhp", "dht", "whp", "wht", "annulus", "dp_choke"]
+OUTAGE_MAX_RATIO = 0.97
+OUTAGE_RATIO_MATCH = 0.01
+COLD_MARGIN = 5.0
+FLOWING_WINDOW = "30D"
+FLOWING_MIN_READINGS = 5
+
+GAUGE = ["dhp", "dht"]
+
+
+def _per_well(days: pd.DataFrame, func) -> pd.Series:
+    """Apply `func` to each well's days in date order and put the results back in the frame's order."""
+    ordered = days.sort_values(["well", "date"])
+    parts = [func(rows) for _, rows in ordered.groupby("well", sort=False)]
+    return pd.concat(parts).reindex(days.index).fillna(False).astype(bool)
+
+
+def failed_tail(days: pd.DataFrame) -> pd.Series:
+    def tail(rows: pd.DataFrame) -> pd.Series:
+        p = rows["dhp"]
+        positive = p > 0
+        out = pd.Series(False, index=rows.index)
+        if not positive.any():
+            return out
+        last = rows.index[positive][-1]
+        after = (p == 0) & (rows["date"] > rows.loc[last, "date"])
+        return after if after.sum() >= FAILED_MIN_DAYS else out
+
+    return _per_well(days, tail)
+
+
+def held(days: pd.DataFrame, channel: str) -> pd.Series:
+    def run(rows: pd.DataFrame) -> pd.Series:
+        v = rows[channel]
+        repeat = (v > 0) & (v.round(HELD_DECIMALS) == v.shift(1).round(HELD_DECIMALS))
+        repeats_in_run = repeat.groupby((~repeat).cumsum()).transform("sum")
+        return repeat & (repeats_in_run >= HELD_MIN_REPEATS)
+
+    return _per_well(days, run)
+
+
+def part_day_outage(days: pd.DataFrame) -> pd.Series:
+    def same_fraction(rows: pd.DataFrame) -> pd.Series:
+        p, t = rows["dhp"], rows["dht"]
+
+        def against(other_p: pd.Series, other_t: pd.Series) -> pd.Series:
+            ratio_p, ratio_t = p / other_p, t / other_t
+            return (
+                (p > 0)
+                & (t > 0)
+                & (other_p > 0)
+                & (other_t > 0)
+                & (ratio_p < OUTAGE_MAX_RATIO)
+                & (ratio_t < OUTAGE_MAX_RATIO)
+                & ((ratio_p - ratio_t).abs() < OUTAGE_RATIO_MATCH)
+            )
+
+        return against(p.shift(1), t.shift(1)) | against(p.shift(-1), t.shift(-1))
+
+    return _per_well(days, same_fraction)
+
+
+def commissioning(days: pd.DataFrame) -> pd.Series:
+    producing = days[(days["flow"] == "production") & (days["hours"] > 0)]
+    first = days["well"].map(producing.groupby("well")["date"].min())
+    return days["dhp"].notna() & first.notna() & (days["date"] < first)
+
+
+def cold(days: pd.DataFrame, working: pd.Series) -> pd.Series:
+    """Cold readings on a working gauge.
+
+    A day's average temperature can sit anywhere between the well's shut-in and
+    flowing temperatures, since a part day mixes both. So a shut-in day is
+    compared with the well's typical shut-in temperature, a full flowing day with
+    its recent flowing days, and a part day with the colder of the two.
+    """
+    readable = working & (days["dhp"] > 0) & (days["dht"] > 0)
+    shut = readable & (days["hours_state"] == "zero")
+    full = readable & (days["context"] == FLOWING)
+    part = readable & (days["context"] == FLOWING_PART)
+
+    typical_shut = days["well"].map(days.loc[shut].groupby("well")["dht"].median())
+
+    def recent_flowing(rows: pd.DataFrame) -> pd.Series:
+        """Median of the full flowing days in the FLOWING_WINDOW before each day."""
+        series = rows["dht"].where(full.loc[rows.index])
+        series.index = rows["date"]
+        baseline = series.shift(1, freq="D").rolling(FLOWING_WINDOW, min_periods=FLOWING_MIN_READINGS).median()
+        return pd.Series(baseline.reindex(rows["date"]).to_numpy(), index=rows.index)
+
+    ordered = days.sort_values(["well", "date"])
+    baseline = pd.concat([recent_flowing(rows) for _, rows in ordered.groupby("well", sort=False)])
+    baseline = baseline.reindex(days.index)
+
+    reference = pd.Series(float("nan"), index=days.index)
+    reference[shut] = typical_shut[shut]
+    reference[full] = baseline[full]
+    reference[part] = pd.concat([baseline[part], typical_shut[part]], axis=1).min(axis=1)
+    return (shut | full | part) & (days["dht"] < reference - COLD_MARGIN)
+
+
+def wellhead_dropout(days: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    on_stream = days["context"].isin([FLOWING, FLOWING_PART])
+    wht_zero = days["wht"] == 0
+    whp_zero = (days["whp"] == 0) & (on_stream | wht_zero)
+    return whp_zero, wht_zero
+
+
+def findings(days: pd.DataFrame) -> pd.DataFrame:
+    failed = failed_tail(days)
+    zero = (days["dhp"] == 0) | (days["dht"] == 0)
+    dropout = zero & ~failed
+    outage = part_day_outage(days)
+    early = commissioning(days)
+    held_by_channel = {c: held(days, c) for c in HELD_CHANNELS}
+    gauge_held = held_by_channel["dhp"] | held_by_channel["dht"]
+    working = ~(failed | dropout | outage | early | gauge_held)
+    whp_zero, wht_zero = wellhead_dropout(days)
+
+    frames = [
+        finding_rows(days, failed, GAUGE, "failed_gauge"),
+        finding_rows(days, dropout, GAUGE, "dropout"),
+        finding_rows(days, outage, GAUGE, "part_day_outage"),
+        finding_rows(days, early, GAUGE, "commissioning"),
+        finding_rows(days, cold(days, working), GAUGE, "cold_reading"),
+        finding_rows(days, whp_zero, "whp", "dropout"),
+        finding_rows(days, wht_zero, "wht", "dropout"),
+    ]
+    frames += [finding_rows(days, mask, c, "held_value") for c, mask in held_by_channel.items()]
+    return collect(frames)

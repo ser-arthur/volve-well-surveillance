@@ -1,0 +1,89 @@
+"""The rules that test each reading, and the reasons they give.
+
+Each rule module has a `findings(days)` function. It returns one row per reading
+it has something to say about: the well, the date, the channel and a reason
+code from `REASONS`. A reading can collect several reasons; `surveillance.trust`
+turns them into one trust label.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pandas as pd
+
+FAILED = "failed"
+FROM_FAILED_INPUT = "from_failed_input"
+SUSPECT = "suspect"
+ALLOCATED = "allocated"
+
+
+@dataclass(frozen=True)
+class Reason:
+    rule: str
+    trust: str
+    text: str
+
+
+REASONS = {
+    "failed_gauge": Reason("R1", FAILED, "The downhole gauge reads zero from this day to the end of the record."),
+    "dropout": Reason("R2", FAILED, "A zero on a channel that can't read zero at that time, so no reading was taken."),
+    "held_value": Reason("R3", SUSPECT, "The same value, to 0.001, as on the two or more days before it."),
+    "part_day_outage": Reason(
+        "R4",
+        SUSPECT,
+        "Pressure and temperature both sit at the same fraction of the day before or after: the gauge worked "
+        "for part of the day, and the missing hours counted as zero.",
+    ),
+    "commissioning": Reason(
+        "R5", SUSPECT, "Read before the well first produced, while it was being brought into service."
+    ),
+    "cold_reading": Reason(
+        "R6",
+        SUSPECT,
+        "The gauge is more than 5 °C colder than usual for this well in the same state: shut in, against its "
+        "typical shut-in temperature; flowing, against its previous 30 days of flowing.",
+    ),
+    "pressure_order": Reason(
+        "R7", SUSPECT, "Downhole pressure below wellhead pressure, which the column of fluid between them rules out."
+    ),
+    "temperature_order": Reason(
+        "R7",
+        SUSPECT,
+        "Downhole temperature below wellhead temperature. Temperature rises with depth and fluid cools on its way "
+        "up, so a working pair of gauges can't read this.",
+    ),
+    "choke_range": Reason("R7", SUSPECT, "A choke opening outside 0 to 100%."),
+    "hours_range": Reason(
+        "R7", SUSPECT, "More hours on stream than the day had: over 24, or over 25 on an autumn clock change."
+    ),
+    "from_failed_input": Reason(
+        "R8", FROM_FAILED_INPUT, "Calculated from a reading on the same day that failed or is suspect."
+    ),
+    "volume_without_hours": Reason(
+        "R9", SUSPECT, "A volume was booked to the well on a day with zero hours on stream."
+    ),
+    "hours_without_volume": Reason("R9", SUSPECT, "The well was on stream, and no volume was booked to it."),
+    "negative_volume": Reason("R9", SUSPECT, "A negative volume."),
+}
+
+FINDING_COLUMNS = ["well", "date", "channel", "reason"]
+
+
+def finding_rows(days: pd.DataFrame, mask: pd.Series, channels: list[str] | str, reason: str) -> pd.DataFrame:
+    """One finding per well-day in `mask` for each channel."""
+    if reason not in REASONS:
+        raise KeyError(reason)
+    channels = [channels] if isinstance(channels, str) else channels
+    hits = days.loc[mask, ["well", "date"]]
+    frames = [hits.assign(channel=channel, reason=reason) for channel in channels]
+    if not frames:
+        return pd.DataFrame(columns=FINDING_COLUMNS)
+    return pd.concat(frames, ignore_index=True)[FINDING_COLUMNS]
+
+
+def collect(frames: list[pd.DataFrame]) -> pd.DataFrame:
+    frames = [f for f in frames if not f.empty]
+    if not frames:
+        return pd.DataFrame(columns=FINDING_COLUMNS)
+    return pd.concat(frames, ignore_index=True).drop_duplicates(ignore_index=True)

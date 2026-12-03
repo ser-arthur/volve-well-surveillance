@@ -1,0 +1,128 @@
+"""Rules R1 to R6. Every count here was first found by a separate route from the raw sheet."""
+
+import pandas as pd
+from helpers import flagged, keys
+
+
+def test_r1_gauges_fail_for_good_on_f12_and_f14(table):
+    for channel in ("dhp", "dht"):
+        failed = flagged(table, channel, "failed_gauge")
+        assert failed["well"].value_counts().to_dict() == {"F-12": 2095, "F-14": 47}
+        assert failed.groupby("well")["date"].min().to_dict() == {
+            "F-12": pd.Timestamp("2010-10-12"),
+            "F-14": pd.Timestamp("2016-08-02"),
+        }
+        assert (failed["trust"] == "failed").all()
+
+
+def test_r2_downhole_zeros_outside_the_failed_tails_are_dropouts(table):
+    out = flagged(table, "dhp", "dropout")
+    assert len(out) == 170
+    in_service = out[~out["reasons"].str.contains("commissioning")]
+    assert in_service["well"].value_counts().to_dict() == {"F-14": 19, "F-11": 2, "F-1 C": 1}
+    assert (out["trust"] == "failed").all()
+
+
+def test_r2_wellhead_temperature_is_never_exactly_zero(table):
+    out = flagged(table, "wht", "dropout")
+    assert out["well"].value_counts().to_dict() == {"F-14": 179, "F-15 D": 68, "F-12": 35, "F-11": 15, "F-1 C": 5}
+
+
+def test_r2_wellhead_pressure_zero_counts_only_on_stream_or_with_a_zero_temperature(table):
+    out = flagged(table, "whp", "dropout")
+    assert out["well"].value_counts().to_dict() == {"F-14": 125, "F-15 D": 68, "F-12": 36, "F-11": 15, "F-1 C": 5}
+    whp = table[table["channel"] == "whp"]
+    kept = whp[(whp["value"] == 0) & (whp["reasons"] == "")]
+    assert kept.groupby(["well", "context"]).size().to_dict() == {
+        ("F-1 C", "shut_in"): 4,
+        ("F-14", "before_start"): 19,
+        ("F-14", "shut_in"): 5,
+        ("F-5", "shut_in"): 2,
+    }
+
+
+def test_r3_held_values_by_channel(table):
+    held = table[table["reasons"].str.split(",").map(lambda r: "held_value" in r)]
+    assert held["channel"].value_counts().to_dict() == {
+        "dht": 203,
+        "dhp": 94,
+        "annulus": 53,
+        "wht": 51,
+        "whp": 41,
+        "dp_choke": 34,
+    }
+
+
+def test_r3_f15d_gauge_held_at_345_91_bar_after_its_kill(table):
+    f15 = flagged(table, "dhp", "held_value")
+    f15 = f15[(f15["well"] == "F-15 D") & (f15["date"] >= "2016-07-13")]
+    assert len(f15) == 64
+    assert (f15["value"].round(2) == 345.91).all()
+
+
+def test_r3_the_choke_is_a_setting_and_is_never_flagged_as_held(table):
+    assert flagged(table, "choke", "held_value").empty
+
+
+def test_r4_part_day_outages(table):
+    for channel in ("dhp", "dht"):
+        out = flagged(table, channel, "part_day_outage")
+        assert out["well"].value_counts().to_dict() == {"F-14": 26, "F-12": 3, "F-11": 2, "F-1 C": 2}
+    during_commissioning = flagged(table, "dhp", "part_day_outage")
+    during_commissioning = during_commissioning[during_commissioning["reasons"].str.contains("commissioning")]
+    assert keys(during_commissioning) == [("F-14", "2008-05-20"), ("F-14", "2008-05-22")]
+    known = set(keys(flagged(table, "dhp", "part_day_outage")))
+    assert {("F-12", "2010-10-11"), ("F-14", "2012-09-02"), ("F-12", "2009-03-29")} <= known
+
+
+def test_r5_readings_before_first_production(table):
+    early = flagged(table, "dhp", "commissioning")
+    assert early["well"].value_counts().to_dict() == {"F-14": 151, "F-11": 13, "F-1 C": 12, "F-15 D": 4}
+
+
+def test_r6_cold_readings(table):
+    cold = flagged(table, "dht", "cold_reading")
+    assert keys(cold) == [
+        ("F-12", "2008-05-20"),
+        ("F-12", "2008-05-21"),
+        ("F-12", "2008-06-29"),
+        ("F-12", "2008-06-30"),
+        ("F-14", "2009-04-07"),
+        ("F-14", "2013-09-27"),
+        ("F-14", "2014-06-27"),
+        ("F-14", "2016-07-30"),
+        ("F-14", "2016-07-31"),
+        ("F-14", "2016-08-01"),
+        ("F-15 D", "2016-07-10"),
+        ("F-15 D", "2016-07-11"),
+        ("F-15 D", "2016-07-12"),
+        ("F-15 D", "2016-07-13"),
+        ("F-15 D", "2016-08-01"),
+        ("F-15 D", "2016-08-02"),
+    ]
+    assert keys(flagged(table, "dhp", "cold_reading")) == keys(cold)
+
+
+def test_r6_a_restart_day_warming_up_after_a_shut_in_is_not_cold(table):
+    f1c = table[(table["well"] == "F-1 C") & (table["channel"] == "dht") & (table["date"] == "2014-09-02")].iloc[0]
+    assert f1c["context"] == "flowing_part"
+    assert "cold_reading" not in f1c["reasons"]
+
+
+def test_the_downhole_gauge_rules_agree_with_the_dashboard(table):
+    """The dashboard's gauge states at commit 5a64715, saved in tests/fixtures, match these rules day for day."""
+    fixture = pd.read_csv(__file__.replace("test_gauge.py", "fixtures/dashboard_gauge_states.csv"))
+    assert len(fixture) == 2469
+    code = {
+        "failed": "failed_gauge",
+        "dropout": "dropout",
+        "frozen": "held_value",
+        "partial_outage": "part_day_outage",
+        "commissioning": "commissioning",
+    }
+    dhp = table[table["channel"] == "dhp"].assign(day=lambda t: t["date"].dt.strftime("%Y-%m-%d"))
+    reasons = dhp.set_index(["well", "day"])["reasons"].str.split(",")
+    found = [code[r.state] in reasons.loc[(r.well, r.date)] for r in fixture.itertuples()]
+    assert sum(found) == 2469
+    ours = dhp[dhp["reasons"].str.split(",").map(lambda r: bool(set(r) & set(code.values())))]
+    assert set(zip(ours["well"], ours["day"])) == set(zip(fixture["well"], fixture["date"]))

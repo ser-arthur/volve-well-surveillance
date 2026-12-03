@@ -1,0 +1,119 @@
+"""One table with a row per well, day and reading, and a trust label for each.
+
+A reading's trust starts from whether it exists:
+
+- not_fitted: the well never reports this channel in its role that day (the
+  injectors have no downhole gauge, and F-5 reported no wellhead readings
+  while it injected);
+- missing: no value that day;
+- valid: a value, until a rule says otherwise.
+
+Each rule finding adds a reason. A reading with a value takes the most serious
+trust among its reasons, in the order of TRUST. Calculated values are then
+checked against their inputs (rule R8). The reasons stay listed whatever the
+trust, so anyone can see why.
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from surveillance import context, data, derived
+from surveillance.rules import FROM_FAILED_INPUT, REASONS, collect, gauge, order, volumes
+
+VALID = "valid"
+MISSING = "missing"
+NOT_FITTED = "not_fitted"
+
+# From most to least usable. A reading with several reasons takes the last of them in this order.
+TRUST = (VALID, "allocated", "suspect", FROM_FAILED_INPUT, "failed", MISSING, NOT_FITTED)
+UNUSABLE = {"suspect", FROM_FAILED_INPUT, "failed", MISSING, NOT_FITTED}
+
+RULE_MODULES = (gauge, order, volumes)
+TABLE_COLUMNS = ["well", "date", "role", "context", "channel", "value", "trust", "reasons"]
+
+
+def days_with_derived(daily: pd.DataFrame) -> pd.DataFrame:
+    days = context.classify(daily)
+    return pd.concat([days, derived.values(days)], axis=1)
+
+
+def _long(days: pd.DataFrame, channels: list[str]) -> pd.DataFrame:
+    keys = ["well", "date", "role", "context"]
+    return days[keys + channels].melt(id_vars=keys, var_name="channel", value_name="value")
+
+
+def _fitted(days: pd.DataFrame, channels: list[str]) -> pd.DataFrame:
+    """Whether each well reports each channel in each role."""
+    rows = days[days["has_row"]]
+    reported = rows.groupby(["well", "role"])[channels].agg(lambda s: s.notna().any())
+    return reported.reset_index().melt(id_vars=["well", "role"], var_name="channel", value_name="fitted")
+
+
+def _apply(table: pd.DataFrame, findings: pd.DataFrame) -> pd.DataFrame:
+    """Attach the reasons to each reading and set its trust."""
+    rank = {t: i for i, t in enumerate(TRUST)}
+    if findings.empty:
+        reasons = pd.DataFrame(columns=["well", "date", "channel", "reasons", "worst"])
+    else:
+        found = findings.assign(
+            order=findings["reason"].map(lambda r: REASONS[r].rule),
+            level=findings["reason"].map(lambda r: rank[REASONS[r].trust]),
+        ).sort_values(["order", "reason"])
+        reasons = found.groupby(["well", "date", "channel"], sort=False).agg(
+            reasons=("reason", lambda s: ",".join(dict.fromkeys(s))), worst=("level", "max")
+        )
+        reasons = reasons.reset_index()
+    merged = table.drop(columns=["reasons"], errors="ignore").merge(reasons, on=["well", "date", "channel"], how="left")
+    has_value = merged["trust"] == VALID
+    flagged = has_value & merged["worst"].notna()
+    merged.loc[flagged, "trust"] = merged.loc[flagged, "worst"].astype(int).map(dict(enumerate(TRUST)))
+    merged["reasons"] = merged["reasons"].fillna("")
+    return merged.drop(columns=["worst"])
+
+
+def _base(days: pd.DataFrame, channels: list[str]) -> pd.DataFrame:
+    table = _long(days, channels).merge(_fitted(days, channels), on=["well", "role", "channel"], how="left")
+    table["trust"] = VALID
+    table.loc[table["value"].isna(), "trust"] = MISSING
+    table.loc[~table["fitted"].fillna(False).astype(bool), "trust"] = NOT_FITTED
+    return table.drop(columns=["fitted"])
+
+
+def _from_failed_input(days: pd.DataFrame, raw: pd.DataFrame) -> pd.DataFrame:
+    """R8: findings for every calculated value with an unusable input on the same day."""
+    unusable = raw.assign(bad=raw["trust"].isin(UNUSABLE)).pivot_table(
+        index=["well", "date"], columns="channel", values="bad", aggfunc="max"
+    )
+    keyed = days.set_index(["well", "date"])
+    frames = []
+    for output, inputs in derived.INPUTS.items():
+        present = keyed[output].notna()
+        bad_input = unusable.reindex(keyed.index)[inputs].fillna(True).astype(bool).any(axis=1)
+        hit = keyed.index[present & bad_input]
+        frames.append(pd.DataFrame({"well": hit.get_level_values(0), "date": hit.get_level_values(1)}))
+        frames[-1] = frames[-1].assign(channel=output, reason="from_failed_input")
+    return collect(frames)
+
+
+def build(daily: pd.DataFrame | None = None) -> pd.DataFrame:
+    """The trust table for the whole record."""
+    days = days_with_derived(data.load_daily() if daily is None else daily)
+    raw_channels = [c for c in data.CHANNELS if c != "dp_tubing"]
+    findings = collect([module.findings(days) for module in RULE_MODULES])
+
+    raw = _apply(_base(days, raw_channels), findings)
+    calculated = ["dp_tubing", *derived.DERIVED]
+    calc = _apply(_base(days, calculated), collect([findings, _from_failed_input(days, raw)]))
+
+    table = pd.concat([raw, calc], ignore_index=True)
+    well_rank = {w: i for i, w in enumerate(data.WELLS)}
+    channel_rank = {c: i for i, c in enumerate([*data.CHANNELS, *derived.DERIVED])}
+    table = table.assign(well_rank=table["well"].map(well_rank), channel_rank=table["channel"].map(channel_rank))
+    table = table.sort_values(["well_rank", "date", "channel_rank"])
+    return table[TABLE_COLUMNS].reset_index(drop=True)
+
+
+def summary(table: pd.DataFrame) -> pd.DataFrame:
+    """Readings by channel and trust."""
+    return pd.crosstab(table["channel"], table["trust"]).reindex(columns=list(TRUST), fill_value=0)
