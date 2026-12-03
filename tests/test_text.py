@@ -21,7 +21,8 @@ def prose(path: Path) -> list[str]:
     return pieces
 
 
-TEXT = prose(ROOT / "README.md") + prose(ROOT / "docs" / "rules.md") + [r.text for r in REASONS.values()]
+DOCS = [ROOT / "README.md", ROOT / "docs" / "rules.md", ROOT / "docs" / "how-it-works.md"]
+TEXT = [piece for path in DOCS for piece in prose(path)] + [r.text for r in REASONS.values()]
 
 
 @pytest.mark.parametrize("sentence", TEXT, ids=lambda s: s[:30])
