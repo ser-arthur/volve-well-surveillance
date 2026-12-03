@@ -16,8 +16,8 @@ def test_one_row_per_well_day_and_channel(table, days):
 def test_every_label_and_reason_is_known(table):
     assert set(table["trust"]) <= set(trust.TRUST)
     codes = {c for r in table["reasons"] if r for c in r.split(",")}
-    assert codes == set(REASONS) - {"choke_range", "hours_range"}
-    assert len(codes) == 12
+    assert codes == set(REASONS) - {"choke_range", "hours_range", "level_shift"}
+    assert len(codes) == 15
 
 
 def test_every_reading_with_a_value_and_a_reason_is_not_valid(table):

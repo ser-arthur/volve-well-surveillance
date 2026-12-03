@@ -1,0 +1,138 @@
+import json
+import re
+
+import pandas as pd
+import pytest
+from copy_standard import check
+
+from surveillance import review, trust
+from surveillance.rules import REASONS
+
+
+@pytest.fixture(scope="module")
+def sample():
+    return review.read_sample()
+
+
+@pytest.fixture(scope="module")
+def drawn(table):
+    return review.draw(table)
+
+
+@pytest.mark.parametrize(
+    ("channel", "reasons", "group"),
+    [
+        ("dhp", "", review.NO_FLAG),
+        ("gas", "allocated_gas", review.NO_FLAG),
+        ("dhp", "failed_gauge", review.CERTAIN),
+        ("dht", "dropout", review.CERTAIN),
+        ("dp_tubing", "from_failed_input", review.CERTAIN),
+        ("whp", "dropout", "R2 wellhead dropout"),
+        ("dht", "part_day_outage,temperature_order", "R4 part-day outage"),
+        ("dht", "cold_reading,temperature_order", "R6 cold reading"),
+        ("whp", "held_value,field_hold", "R11 field-wide hold"),
+        ("dhp", "held_value,commissioning", "R3 held value"),
+        ("dhp", "commissioning", "R5 commissioning"),
+        ("choke", "choke_range", "R7 physical order"),
+        ("hours", "volume_without_hours", "R9 volumes and hours"),
+        ("water", "volume_against_instruments", "R10 volume against instruments"),
+    ],
+)
+def test_each_reading_falls_in_one_group(channel, reasons, group):
+    assert review.group_of(channel, reasons) == group
+
+
+def test_r7_never_flags_a_reading_on_its_own(table):
+    ordered = table[table["reasons"].str.contains("pressure_order|temperature_order")]
+    assert len(ordered) == 21
+    groups = {review.group_of(c, r) for c, r in zip(ordered["channel"], ordered["reasons"])}
+    assert groups == {"R4 part-day outage", "R6 cold reading"}
+
+
+def test_the_draw_fills_each_group(drawn):
+    expected = {
+        "R11 field-wide hold": 8,
+        "R10 volume against instruments": 3,
+        "R4 part-day outage": 15,
+        "R6 cold reading": 12,
+        "R3 held value": 37,
+        "R2 wellhead dropout": 23,
+        "R9 volumes and hours": 12,
+        "R5 commissioning": 10,
+        "No flag, changed day": 50,
+        "No flag, steady day": 30,
+    }
+    assert drawn["group"].value_counts().to_dict() == expected
+    assert len(drawn) == 200
+
+
+def test_the_draw_is_repeatable(table, drawn):
+    assert review.draw(table).equals(drawn)
+
+
+def test_each_item_is_its_own_well_day(sample):
+    assert len(sample) == 200
+    assert not sample.duplicated(["well", "date"]).any()
+    assert sample["item"].tolist() == [f"V{i:03d}" for i in range(1, 201)]
+    assert set(sample["channel"]) <= set(review.REVIEW_CHANNELS)
+
+
+def test_the_saved_sample_carries_no_flags(sample):
+    assert sample.columns.tolist() == ["item", "well", "date", "channel"]
+
+
+def test_the_unflagged_items_are_valid_readings(table, drawn):
+    keyed = table.set_index(["well", "date", "channel"])
+    unflagged = drawn[drawn["group"].str.startswith(review.NO_FLAG)]
+    assert len(unflagged) == 80
+    rows = keyed.loc[list(zip(unflagged["well"], unflagged["date"], unflagged["channel"]))]
+    assert (rows["trust"] == trust.VALID).all()
+    assert (rows["reasons"] == "").all()
+
+
+def test_the_page_shows_the_raw_values_in_sample_order(table, sample):
+    payload = review.page_data(sample, table)
+    keyed = table.set_index(["well", "date", "channel"])["value"]
+    assert [i["item"] for i in payload["items"]] == sample["item"].tolist()
+    for item, row in zip(payload["items"], sample.itertuples()):
+        middle = len(item["dates"]) // 2
+        assert item["dates"][middle] == row.date.strftime("%Y-%m-%d")
+        assert item["chart_dates"][len(item["chart_dates"]) // 2] == item["date"]
+        value = keyed.loc[(row.well, row.date, row.channel)]
+        shown = item["rows"][row.channel][middle]
+        assert shown is None if pd.isna(value) else shown == pytest.approx(value, abs=1e-6)
+        assert item["chart"][len(item["chart"]) // 2] == shown
+
+
+def test_the_page_says_nothing_about_the_rules(table, sample):
+    text = json.dumps(review.page_data(sample, table))
+    words = [*REASONS, *trust.TRUST[1:], *(g.name for g in review.GROUPS), review.NO_FLAG]
+    assert [w for w in words if w in text] == []
+    assert not re.search(r"\bR\d{1,2}\b", text)
+
+
+def test_the_page_text_meets_the_copy_standard():
+    html = review.TEMPLATE_PATH.read_text(encoding="utf-8")
+    html = re.sub(r"<(script|style)\b.*?</\1>", "", html, flags=re.DOTALL)
+    text = [line.strip() for line in re.sub(r"<[^>]+>", "\n", html).splitlines() if line.strip()]
+    assert len(text) > 15
+    for sentence in text:
+        check(sentence)
+
+
+def test_score_counts_agreement_per_group(table, sample):
+    keyed = table.set_index(["well", "date", "channel"])["reasons"]
+    reasons = keyed.loc[list(zip(sample["well"], sample["date"], sample["channel"]))].to_numpy()
+    groups = [review.group_of(c, r) for c, r in zip(sample["channel"], reasons)]
+    labels = sample.assign(label=["normal" if g == review.NO_FLAG else "data_fault" for g in groups])
+    labels.loc[labels.index[:3], "label"] = None
+    scores = review.score(labels, table, sample).set_index("group")
+    assert scores["items"].sum() == 200
+    assert scores["labelled"].sum() == 197
+    assert (scores["agree"] == scores["decided"]).all()
+    assert scores.loc[review.NO_FLAG, "items"] == 80
+
+
+def test_score_refuses_unknown_labels(table, sample):
+    with pytest.raises(ValueError):
+        review.score(sample.assign(label="fault"), table, sample)

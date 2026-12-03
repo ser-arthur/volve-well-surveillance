@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volve blind review</title>
+<style>
+:root {
+  --ground: #f6f5f2;
+  --surface: #ffffff;
+  --ink: #1d1f22;
+  --ink-2: #4a4f56;
+  --muted: #80868e;
+  --rule: #e2e0db;
+  --grid: #ecebe7;
+  --tint: #f3efe6;
+  --accent: #c2571a;
+  --accent-soft: #f7e2d4;
+  --line: #2f3a45;
+  --band: #f4e6da;
+  --blank: #f1f0ec;
+  --chosen: #1d1f22;
+  --chosen-ink: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #16181b;
+    --surface: #1e2125;
+    --ink: #eceae6;
+    --ink-2: #b9bcc1;
+    --muted: #8a9097;
+    --rule: #33373d;
+    --grid: #2a2e33;
+    --tint: #2a2622;
+    --accent: #e8834a;
+    --accent-soft: #3d2a1e;
+    --line: #c9d1da;
+    --band: #352a22;
+    --blank: #24272b;
+    --chosen: #eceae6;
+    --chosen-ink: #16181b;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--ground); color: var(--ink); }
+body {
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea { font: inherit; color: inherit; }
+header {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
+  padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--rule);
+}
+header h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: 0; }
+.progress { display: flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: 14px; }
+.bar { width: 160px; height: 6px; border-radius: 3px; background: var(--grid); overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+.actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.btn {
+  border: 1px solid var(--rule); background: var(--surface); border-radius: 6px;
+  padding: 6px 12px; cursor: pointer; font-size: 14px;
+}
+.btn:hover { border-color: var(--ink-2); }
+.btn:focus-visible, .label:focus-visible, .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.status { font-size: 13px; color: var(--muted); width: 100%; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 16px; padding: 20px 24px 48px; max-width: 1500px; margin: 0 auto; }
+@media (max-width: 1000px) {
+  main { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  header { position: static; padding: 12px 16px; }
+  aside .panel { position: static; }
+}
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 16px 20px; }
+.stack > * + * { margin-top: 16px; }
+details summary { cursor: pointer; font-weight: 600; }
+details p, details li { color: var(--ink-2); max-width: 75ch; }
+details ul { padding-left: 20px; }
+.item-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+.item-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.item-head .meta { color: var(--ink-2); }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--ink); color: var(--surface);
+  font-size: 12px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; display: none;
+  font-variant-numeric: tabular-nums;
+}
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 12px; }
+th, td { padding: 3px 4px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+th { font-weight: 500; color: var(--ink-2); vertical-align: bottom; }
+th.name, td.name { text-align: left; position: sticky; left: 0; background: var(--surface); }
+td.name { color: var(--ink-2); white-space: normal; min-width: 108px; max-width: 122px; line-height: 1.25; }
+td.name small, th small { color: var(--muted); font-weight: 400; }
+th.day { line-height: 1.2; }
+th.day small { display: block; }
+th.today, td.today { background: var(--band); }
+tr.target td { background: var(--tint); }
+tr.target td.today { background: var(--accent-soft); }
+td.target-cell { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 600; color: var(--ink); }
+td.blank { background: var(--blank); }
+tr.target td.blank { background: var(--blank); }
+td.spark { padding: 0 12px 0 4px; }
+th.spark-head { text-align: left; padding-left: 4px; }
+td.spark svg { display: block; }
+.others td:first-child, .others th:first-child { text-align: left; }
+.empty { color: var(--muted); font-size: 14px; }
+aside .panel { position: sticky; top: 84px; }
+.labels { display: grid; gap: 8px; }
+.label {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  border: 1px solid var(--rule); background: var(--surface); border-radius: 6px; padding: 8px 12px; cursor: pointer;
+}
+.label kbd {
+  font: 12px/1 ui-monospace, Menlo, monospace; border: 1px solid var(--rule); border-radius: 4px; padding: 3px 6px;
+  color: var(--ink-2);
+}
+.label:hover { border-color: var(--ink-2); }
+.label[aria-pressed="true"] { background: var(--chosen); color: var(--chosen-ink); border-color: var(--chosen); }
+.label[aria-pressed="true"] kbd { color: var(--chosen-ink); border-color: var(--chosen-ink); }
+textarea {
+  width: 100%; min-height: 72px; resize: vertical; border: 1px solid var(--rule); border-radius: 6px;
+  padding: 8px; background: var(--surface);
+}
+.nav { display: flex; gap: 8px; flex-wrap: wrap; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink-2); }
+.grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.cell {
+  aspect-ratio: 1; border: 1px solid var(--rule); border-radius: 3px; background: var(--surface);
+  padding: 0; cursor: pointer;
+}
+.cell.done { background: var(--ink-2); border-color: var(--ink-2); }
+.cell.current { box-shadow: 0 0 0 2px var(--accent); }
+.small { font-size: 13px; color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Volve blind review</h1>
+  <div class="progress"><span id="count">0 of 0 labelled</span><div class="bar"><span id="bar"></span></div></div>
+  <div class="actions">
+    <button class="btn" id="download" type="button">Download labels.csv</button>
+    <button class="btn" id="load" type="button">Load labels.csv</button>
+    <input type="file" id="file" accept=".csv,text/csv" class="sr">
+  </div>
+  <div class="status" id="status" role="status"></div>
+</header>
+<main>
+  <section class="stack">
+    <details class="panel" id="help">
+      <summary>How to review</summary>
+      <p>Each item is one reading: the outlined cell in the table. Decide whether it describes what the well did that day.</p>
+      <ul>
+        <li><strong>Data fault:</strong> the reading is wrong. The instrument failed, stuck, read for part of the day, or the volume was booked wrongly.</li>
+        <li><strong>Real change:</strong> the reading is right, and it reflects a change in the well that day or around it.</li>
+        <li><strong>Normal:</strong> the reading is right, and nothing unusual is going on.</li>
+        <li><strong>Can't tell:</strong> the data here isn't enough to decide.</li>
+      </ul>
+      <p>The table shows the well's raw readings for a week either side of the day. The chart shows the outlined channel for 30 days either side. Some items were flagged by a rule and some weren't, in shuffled order, and the page doesn't say which. Judge from the data alone.</p>
+      <p>Keys: 1 to 4 label the item, the left and right arrows move between items, and N goes to the next item without a label. Labels are kept in this browser as you go. Download labels.csv when you finish, and to carry on in another browser.</p>
+    </details>
+    <div class="panel">
+      <div class="item-head"><h2 id="title"></h2><span class="meta" id="meta"></span></div>
+    </div>
+    <div class="panel">
+      <p class="eyebrow" id="chart-title"></p>
+      <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
+    </div>
+    <div class="panel">
+      <p class="eyebrow">Raw readings, a week either side</p>
+      <div class="scroll"><table id="table"></table></div>
+    </div>
+    <div class="panel">
+      <p class="eyebrow" id="others-title"></p>
+      <div id="others"></div>
+    </div>
+  </section>
+  <aside>
+    <div class="panel stack">
+      <div class="labels" id="labels"></div>
+      <div>
+        <label class="small" for="note">Note</label>
+        <textarea id="note" placeholder="Optional: what you saw"></textarea>
+      </div>
+      <div class="nav">
+        <button class="btn" id="prev" type="button">Previous</button>
+        <button class="btn" id="next" type="button">Next</button>
+        <button class="btn" id="next-open" type="button">Next without a label</button>
+      </div>
+      <label class="check"><input type="checkbox" id="advance" checked> Move on after labelling</label>
+      <label class="check"><input type="checkbox" id="precision"> Show every decimal</label>
+      <div>
+        <p class="small" style="margin:0 0 6px">All items</p>
+        <div class="grid" id="grid"></div>
+      </div>
+    </div>
+  </aside>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("data").textContent);
+  var ITEMS = DATA.items;
+  var CH = DATA.channels;
+  var LABELS = [
+    { key: "1", code: "data_fault", text: "Data fault" },
+    { key: "2", code: "real_change", text: "Real change" },
+    { key: "3", code: "normal", text: "Normal" },
+    { key: "4", code: "cant_tell", text: "Can't tell" }
+  ];
+  var STORE = "vws-blind-review-" + DATA.sample;
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var LONG_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var SVG = "http://www.w3.org/2000/svg";
+
+  var state = { labels: {}, current: 0 };
+  var saving = true;
+  var advanceTimer = null;
+
+  function load() {
+    try {
+      var raw = window.localStorage.getItem(STORE);
+      if (raw) {
+        var saved = JSON.parse(raw);
+        state.labels = saved.labels || {};
+        state.current = Math.min(Math.max(saved.current || 0, 0), ITEMS.length - 1);
+      }
+    } catch (e) {
+      saving = false;
+    }
+  }
+
+  function save() {
+    try {
+      window.localStorage.setItem(STORE, JSON.stringify(state));
+      saving = true;
+    } catch (e) {
+      saving = false;
+    }
+    status();
+  }
+
+  function status(message) {
+    var el = document.getElementById("status");
+    if (message) { el.textContent = message; return; }
+    el.textContent = saving
+      ? "Labels are saved in this browser as you go."
+      : "This browser isn't saving labels. Download them before you close the page.";
+  }
+
+  function parseDate(s) {
+    var p = s.split("-");
+    return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+  }
+
+  function shortDate(s) {
+    var d = parseDate(s);
+    return d.getUTCDate() + " " + MONTHS[d.getUTCMonth()];
+  }
+
+  function longDate(s) {
+    var d = parseDate(s);
+    return LONG_DAYS[d.getUTCDay()] + " " + d.getUTCDate() + " " + LONG_MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear();
+  }
+
+  function fmt(value, channel) {
+    if (value === null || value === undefined) return "";
+    if (document.getElementById("precision").checked) return String(value);
+    return value.toLocaleString("en-GB", {
+      minimumFractionDigits: CH[channel].decimals,
+      maximumFractionDigits: CH[channel].decimals
+    });
+  }
+
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function svg(tag, attrs) {
+    var node = document.createElementNS(SVG, tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    return node;
+  }
+
+  function extent(values) {
+    var present = values.filter(function (v) { return v !== null; });
+    if (!present.length) return null;
+    var lo = Math.min.apply(null, present), hi = Math.max.apply(null, present);
+    if (lo === hi) { var pad = Math.abs(lo) * 0.01 || 1; return [lo - pad, hi + pad]; }
+    var span = hi - lo;
+    return [lo - span * 0.08, hi + span * 0.08];
+  }
+
+  function ticks(lo, hi, count) {
+    var step = Math.pow(10, Math.floor(Math.log10((hi - lo) / count)));
+    var err = (hi - lo) / count / step;
+    if (err >= 7.5) step *= 10; else if (err >= 3.5) step *= 5; else if (err >= 1.5) step *= 2;
+    var out = [];
+    for (var v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+
+  function drawChart(item) {
+    var box = document.getElementById("chart");
+    var tip = document.getElementById("tip");
+    Array.prototype.slice.call(box.querySelectorAll("svg, .empty")).forEach(function (n) { n.remove(); });
+    var info = CH[item.channel];
+    document.getElementById("chart-title").textContent = info.label + " (" + info.unit + "), 30 days either side";
+    var values = item.chart, dates = item.chart_dates;
+    var range = extent(values);
+    if (!range) { box.appendChild(el("p", { "class": "empty" }, "No values in this window.")); return; }
+    var W = 760, H = 220, L = 64, R = 16, T = 12, B = 30;
+    var n = values.length, mid = Math.floor(n / 2);
+    function x(i) { return L + (W - L - R) * i / (n - 1); }
+    function y(v) { return T + (H - T - B) * (1 - (v - range[0]) / (range[1] - range[0])); }
+    var root = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": info.label + " around " + longDate(item.date) });
+    var step = (W - L - R) / (n - 1);
+    root.appendChild(svg("rect", { x: x(mid) - step / 2, y: T, width: step, height: H - T - B, fill: "var(--band)" }));
+    ticks(range[0], range[1], 4).forEach(function (v) {
+      if (v < range[0] || v > range[1]) return;
+      root.appendChild(svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }));
+      var t = svg("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" });
+      t.textContent = v.toLocaleString("en-GB", { maximumFractionDigits: 3 });
+      root.appendChild(t);
+    });
+    [0, 15, 30, 45, 60].forEach(function (i) {
+      if (i >= n) return;
+      var t = svg("text", { x: x(i), y: H - 8, "text-anchor": i === 0 ? "start" : i === n - 1 ? "end" : "middle" });
+      t.textContent = shortDate(dates[i]) + (i === 0 || i === n - 1 ? " " + dates[i].slice(0, 4) : "");
+      root.appendChild(t);
+    });
+    var d = "", pen = false;
+    values.forEach(function (v, i) {
+      if (v === null) { pen = false; return; }
+      d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1);
+      pen = true;
+    });
+    root.appendChild(svg("path", { d: d, fill: "none", stroke: "var(--line)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    values.forEach(function (v, i) {
+      var alone = v !== null && (i === 0 || values[i - 1] === null) && (i === n - 1 || values[i + 1] === null);
+      if (alone && i !== mid) root.appendChild(svg("circle", { cx: x(i), cy: y(v), r: 2.5, fill: "var(--line)" }));
+    });
+    if (values[mid] !== null) {
+      root.appendChild(svg("circle", { cx: x(mid), cy: y(values[mid]), r: 5, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2 }));
+    }
+    var cross = svg("line", { y1: T, y2: H - B, stroke: "var(--muted)", "stroke-width": 1, visibility: "hidden" });
+    root.appendChild(cross);
+    var hit = svg("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent" });
+    root.appendChild(hit);
+    function move(evt) {
+      var rect = root.getBoundingClientRect();
+      var px = (evt.clientX - rect.left) * W / rect.width;
+      var i = Math.max(0, Math.min(n - 1, Math.round((px - L) / step)));
+      cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+      var v = values[i];
+      tip.textContent = longDate(dates[i]) + ": " + (v === null ? "no value" : String(v) + " " + info.unit);
+      tip.style.display = "block";
+      var left = x(i) * rect.width / W;
+      tip.style.left = Math.min(Math.max(left - tip.offsetWidth / 2, 0), rect.width - tip.offsetWidth) + "px";
+      tip.style.top = "-6px";
+    }
+    hit.addEventListener("mousemove", move);
+    hit.addEventListener("mouseleave", function () { cross.setAttribute("visibility", "hidden"); tip.style.display = "none"; });
+    box.insertBefore(root, tip);
+  }
+
+  function spark(values) {
+    var range = extent(values);
+    var W = 60, H = 22, n = values.length;
+    var root = svg("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, "aria-hidden": "true" });
+    if (!range) return root;
+    function x(i) { return 2 + (W - 4) * i / (n - 1); }
+    function y(v) { return 2 + (H - 4) * (1 - (v - range[0]) / (range[1] - range[0])); }
+    var d = "", pen = false;
+    values.forEach(function (v, i) {
+      if (v === null) { pen = false; return; }
+      d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1);
+      pen = true;
+    });
+    root.appendChild(svg("path", { d: d, fill: "none", stroke: "var(--ink-2)", "stroke-width": 1.5 }));
+    var mid = Math.floor(n / 2);
+    if (values[mid] !== null) root.appendChild(svg("circle", { cx: x(mid), cy: y(values[mid]), r: 2.5, fill: "var(--accent)" }));
+    return root;
+  }
+
+  function drawTable(item) {
+    var table = document.getElementById("table");
+    table.innerHTML = "";
+    var mid = Math.floor(item.dates.length / 2);
+    var head = el("tr");
+    head.appendChild(el("th", { "class": "name" }, "Channel"));
+    head.appendChild(el("th", { "class": "spark-head" }, "Trend"));
+    item.dates.forEach(function (s, i) {
+      var th = el("th", { "class": "day" + (i === mid ? " today" : ""), title: longDate(s) });
+      th.appendChild(el("small", null, DAYS[parseDate(s).getUTCDay()]));
+      th.appendChild(document.createTextNode(shortDate(s)));
+      if (item.no_row[i]) th.appendChild(el("small", null, "no row"));
+      head.appendChild(th);
+    });
+    var thead = el("thead"); thead.appendChild(head); table.appendChild(thead);
+    var body = el("tbody");
+    DATA.order.forEach(function (c) {
+      var values = item.rows[c];
+      var any = values.some(function (v) { return v !== null; });
+      if (!any && c !== item.channel) return;
+      var tr = el("tr", { "class": c === item.channel ? "target" : "" });
+      var name = el("td", { "class": "name" }, CH[c].label + " ");
+      name.appendChild(el("small", null, CH[c].unit));
+      tr.appendChild(name);
+      var cell = el("td", { "class": "spark" });
+      cell.appendChild(spark(values));
+      tr.appendChild(cell);
+      values.forEach(function (v, i) {
+        var cls = [];
+        if (i === mid) cls.push("today");
+        if (v === null) cls.push("blank");
+        if (i === mid && c === item.channel) cls.push("target-cell");
+        tr.appendChild(el("td", { "class": cls.join(" "), title: v === null ? "blank" : String(v) }, fmt(v, c)));
+      });
+      body.appendChild(tr);
+    });
+    table.appendChild(body);
+  }
+
+  function drawOthers(item) {
+    var info = CH[item.channel];
+    document.getElementById("others-title").textContent = info.label + " on the other wells, the day before and the day";
+    var box = document.getElementById("others");
+    box.innerHTML = "";
+    if (!item.others.length) { box.appendChild(el("p", { "class": "empty" }, "No other well reports this channel on these days.")); return; }
+    var table = el("table", { "class": "others" });
+    var head = el("tr");
+    ["Well", shortDate(item.dates[Math.floor(item.dates.length / 2) - 1]), shortDate(item.date), "Change"].forEach(function (t) { head.appendChild(el("th", null, t)); });
+    var thead = el("thead"); thead.appendChild(head); table.appendChild(thead);
+    var body = el("tbody");
+    item.others.forEach(function (o) {
+      var tr = el("tr");
+      tr.appendChild(el("td", null, o.well));
+      tr.appendChild(el("td", { title: o.before === null ? "blank" : String(o.before) }, fmt(o.before, item.channel)));
+      tr.appendChild(el("td", { title: o.value === null ? "blank" : String(o.value) }, fmt(o.value, item.channel)));
+      var change = o.before !== null && o.value !== null ? o.value - o.before : null;
+      tr.appendChild(el("td", { title: change === null ? "" : String(change) }, change === null ? "" : fmt(+change.toFixed(6), item.channel)));
+      body.appendChild(tr);
+    });
+    table.appendChild(body);
+    box.appendChild(table);
+  }
+
+  function drawLabels() {
+    var box = document.getElementById("labels");
+    box.innerHTML = "";
+    var item = ITEMS[state.current];
+    var chosen = (state.labels[item.item] || {}).label;
+    LABELS.forEach(function (l) {
+      var b = el("button", { "class": "label", type: "button", "aria-pressed": chosen === l.code ? "true" : "false" });
+      b.appendChild(el("kbd", null, l.key));
+      b.appendChild(document.createTextNode(l.text));
+      b.addEventListener("click", function () { choose(l.code); });
+      box.appendChild(b);
+    });
+    document.getElementById("note").value = (state.labels[item.item] || {}).note || "";
+  }
+
+  function drawGrid() {
+    var grid = document.getElementById("grid");
+    if (!grid.children.length) {
+      ITEMS.forEach(function (item, i) {
+        var b = el("button", { "class": "cell", type: "button", "aria-label": "Item " + item.item });
+        b.addEventListener("click", function () { go(i); });
+        grid.appendChild(b);
+      });
+    }
+    ITEMS.forEach(function (item, i) {
+      var b = grid.children[i];
+      var label = (state.labels[item.item] || {}).label;
+      b.className = "cell" + (label ? " done" : "") + (i === state.current ? " current" : "");
+      b.title = item.item + (label ? ": " + LABELS.filter(function (l) { return l.code === label; })[0].text : "");
+    });
+    var done = ITEMS.filter(function (item) { return (state.labels[item.item] || {}).label; }).length;
+    document.getElementById("count").textContent = done + " of " + ITEMS.length + " labelled";
+    document.getElementById("bar").style.width = (100 * done / ITEMS.length) + "%";
+  }
+
+  function draw() {
+    var item = ITEMS[state.current];
+    var info = CH[item.channel];
+    document.getElementById("title").textContent = item.item + " · " + item.well;
+    document.getElementById("meta").textContent = longDate(item.date) + " · " + info.label + " (" + info.unit + ") · " + item.role;
+    drawChart(item);
+    drawTable(item);
+    drawOthers(item);
+    drawLabels();
+    drawGrid();
+  }
+
+  function go(i) {
+    clearTimeout(advanceTimer);
+    state.current = Math.max(0, Math.min(ITEMS.length - 1, i));
+    save();
+    draw();
+  }
+
+  function nextOpen() {
+    for (var k = 1; k <= ITEMS.length; k++) {
+      var i = (state.current + k) % ITEMS.length;
+      if (!(state.labels[ITEMS[i].item] || {}).label) { go(i); return; }
+    }
+    status("Every item has a label. Download labels.csv to keep them.");
+  }
+
+  function choose(code) {
+    var item = ITEMS[state.current];
+    var entry = state.labels[item.item] || {};
+    entry.label = code;
+    entry.at = new Date().toISOString();
+    state.labels[item.item] = entry;
+    save();
+    drawLabels();
+    drawGrid();
+    if (document.getElementById("advance").checked && state.current < ITEMS.length - 1) {
+      clearTimeout(advanceTimer);
+      advanceTimer = setTimeout(function () { go(state.current + 1); }, 250);
+    }
+  }
+
+  function csvCell(v) {
+    v = v === undefined || v === null ? "" : String(v);
+    return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+
+  function download() {
+    var lines = ["item,well,date,channel,label,note,labelled_at"];
+    ITEMS.forEach(function (item) {
+      var e = state.labels[item.item] || {};
+      lines.push([item.item, item.well, item.date, item.channel, e.label, e.note, e.at].map(csvCell).join(","));
+    });
+    var blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv" });
+    var a = el("a", { href: URL.createObjectURL(blob), download: "labels.csv" });
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  function parseCsv(text) {
+    var rows = [], row = [], cell = "", quoted = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (quoted) {
+        if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+        else if (ch === '"') quoted = false;
+        else cell += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === ",") { row.push(cell); cell = ""; }
+      else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(cell); rows.push(row); row = []; cell = "";
+      } else cell += ch;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+
+  function loadFile(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var rows = parseCsv(String(reader.result));
+      var head = rows.shift() || [];
+      var at = function (name) { return head.indexOf(name); };
+      var known = {};
+      ITEMS.forEach(function (item) { known[item.item] = true; });
+      var codes = LABELS.map(function (l) { return l.code; });
+      var count = 0;
+      rows.forEach(function (r) {
+        var id = r[at("item")];
+        if (!known[id]) return;
+        var label = r[at("label")], note = r[at("note")] || "";
+        if (codes.indexOf(label) < 0 && !note) return;
+        var entry = {};
+        if (codes.indexOf(label) >= 0) { entry.label = label; count++; }
+        if (note) entry.note = note;
+        if (r[at("labelled_at")]) entry.at = r[at("labelled_at")];
+        state.labels[id] = entry;
+      });
+      save();
+      draw();
+      status(count + " labels loaded from " + file.name + ".");
+    };
+    reader.readAsText(file);
+  }
+
+  document.getElementById("note").addEventListener("input", function (e) {
+    var item = ITEMS[state.current];
+    var entry = state.labels[item.item] || {};
+    entry.note = e.target.value;
+    state.labels[item.item] = entry;
+    save();
+  });
+  document.getElementById("prev").addEventListener("click", function () { go(state.current - 1); });
+  document.getElementById("next").addEventListener("click", function () { go(state.current + 1); });
+  document.getElementById("next-open").addEventListener("click", nextOpen);
+  document.getElementById("precision").addEventListener("change", draw);
+  document.getElementById("download").addEventListener("click", download);
+  document.getElementById("load").addEventListener("click", function () { document.getElementById("file").click(); });
+  document.getElementById("file").addEventListener("change", function (e) {
+    if (e.target.files[0]) loadFile(e.target.files[0]);
+    e.target.value = "";
+  });
+  document.addEventListener("keydown", function (e) {
+    var tag = (e.target.tagName || "").toLowerCase();
+    if (tag === "textarea" || tag === "input") {
+      if (e.key === "Escape") e.target.blur();
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var label = LABELS.filter(function (l) { return l.key === e.key; })[0];
+    if (label) { choose(label.code); e.preventDefault(); }
+    else if (e.key === "ArrowRight") { go(state.current + 1); e.preventDefault(); }
+    else if (e.key === "ArrowLeft") { go(state.current - 1); e.preventDefault(); }
+    else if (e.key === "n" || e.key === "N") { nextOpen(); e.preventDefault(); }
+  });
+
+  load();
+  if (!Object.keys(state.labels).length) document.getElementById("help").open = true;
+  status();
+  draw();
+})();
+</script>
+</body>
+</html>

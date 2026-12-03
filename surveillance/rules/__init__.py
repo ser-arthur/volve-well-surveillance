@@ -65,6 +65,30 @@ REASONS = {
     ),
     "hours_without_volume": Reason("R9", SUSPECT, "The well was on stream, and no volume was booked to it."),
     "negative_volume": Reason("R9", SUSPECT, "A negative volume."),
+    "volume_against_instruments": Reason(
+        "R10",
+        SUSPECT,
+        "A volume more than five times, or under a fifth of, the well's usual rate in the days around it, while "
+        "its choke, wellhead pressure and wellhead temperature stayed where they were.",
+    ),
+    "field_hold": Reason(
+        "R11",
+        SUSPECT,
+        "The same value as the day before, on a day when three or more wells repeated every working reading: the "
+        "data system held its values, and the day's readings were never recorded.",
+    ),
+    "allocated_gas": Reason(
+        "R12",
+        ALLOCATED,
+        "The well's gas-oil ratio equals another producer's on the same day, to within 0.01%: its gas was booked "
+        "with one field-wide ratio.",
+    ),
+    "level_shift": Reason(
+        "R13",
+        SUSPECT,
+        "After a gauge outage, downhole minus wellhead pressure moved by more than 5 bar while the choke and oil "
+        "rate held steady.",
+    ),
 }
 
 FINDING_COLUMNS = ["well", "date", "channel", "reason"]

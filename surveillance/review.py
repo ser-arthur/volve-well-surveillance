@@ -1,0 +1,309 @@
+"""A blind sample of readings for an engineer to judge, the page to judge them on, and the scoring.
+
+The sample has two parts, drawn with a fixed seed:
+
+- readings flagged by the rules that rest on judgement, up to a set number
+  from each group in GROUPS;
+- readings no rule flagged, most of them on days when the well changed: its
+  choke, hours, rates or pressures moved, or it started or stopped. A rule is
+  most likely to miss a fault, or to flag a real change, on those days.
+
+Rules whose findings follow from the data with certainty aren't sampled: R1 (a
+gauge that reads zero to the end of the record), R2 on the downhole gauge, R8
+(calculated from a failed input) and R12 (gas booked with a shared ratio).
+Calculated channels aren't sampled either.
+
+Each well-day appears once. The sample file lists the well, date and channel of
+each item in shuffled order, and the page shows only the raw data, so the
+reviewer can't tell which items were flagged. Scoring looks the flags up again
+in the trust table, so a later change to a rule shows in the scores.
+
+The sample is drawn once and kept in review/sample.csv, since the reviewer's
+labels refer to it. Run from the repo root:
+
+    python -m surveillance.review draw          writes review/sample.csv, if it doesn't exist
+    python -m surveillance.review page          writes output/blind_review.html
+    python -m surveillance.review score FILE    scores a labels.csv saved from the page
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from surveillance import data, faults, trust
+
+ROOT = Path(__file__).resolve().parents[1]
+SAMPLE_PATH = ROOT / "review" / "sample.csv"
+PAGE_PATH = ROOT / "output" / "blind_review.html"
+TEMPLATE_PATH = Path(__file__).resolve().parent / "review_page.html"
+
+SEED = 2026
+CHANGED_DAYS = 50
+STEADY_DAYS = 30
+TABLE_DAYS = 7
+CHART_DAYS = 30
+
+REVIEW_CHANNELS = ["hours", "choke", "dhp", "dht", "annulus", "whp", "wht", "dp_choke", "oil", "gas", "water", "wi"]
+DOWNHOLE = {"dhp", "dht"}
+DECIMALS = {"hours": 2, "choke": 2, "oil": 1, "gas": 0, "water": 1, "wi": 1}
+
+# What counts as the well changing from one day to the next.
+CHOKE_MOVE = 2.0
+HOURS_MOVE = 1.0
+PRESSURE_MOVE = 5.0
+RATE_MOVE = 0.25
+MIN_VOLUME = 100.0
+
+NO_FLAG = "No flag"
+CERTAIN = "Certain by construction"
+OTHER = "Other"
+LABELS = ("data_fault", "real_change", "normal", "cant_tell")
+
+
+@dataclass(frozen=True)
+class Group:
+    name: str
+    reasons: frozenset[str]
+    channels: frozenset[str] | None
+    size: int
+
+
+# In order of precedence: a reading with reasons from two groups belongs to the first.
+GROUPS = (
+    Group("R11 field-wide hold", frozenset({"field_hold"}), None, 8),
+    Group("R10 volume against instruments", frozenset({"volume_against_instruments"}), None, 3),
+    Group("R4 part-day outage", frozenset({"part_day_outage"}), None, 15),
+    Group("R6 cold reading", frozenset({"cold_reading"}), None, 12),
+    Group("R13 level shift", frozenset({"level_shift"}), None, 5),
+    Group(
+        "R7 physical order", frozenset({"pressure_order", "temperature_order", "choke_range", "hours_range"}), None, 10
+    ),
+    Group("R3 held value", frozenset({"held_value"}), None, 37),
+    Group("R2 wellhead dropout", frozenset({"dropout"}), frozenset({"whp", "wht"}), 23),
+    Group(
+        "R9 volumes and hours",
+        frozenset({"volume_without_hours", "hours_without_volume", "negative_volume"}),
+        None,
+        12,
+    ),
+    Group("R5 commissioning", frozenset({"commissioning"}), None, 10),
+)
+
+
+def group_of(channel: str, reasons: str) -> str:
+    """The group a reading belongs to, from its channel and its reasons."""
+    found = set(reasons.split(",")) - {"", "allocated_gas"}
+    if not found:
+        return NO_FLAG
+    if "failed_gauge" in found or "from_failed_input" in found or ("dropout" in found and channel in DOWNHOLE):
+        return CERTAIN
+    for group in GROUPS:
+        if found & group.reasons and (group.channels is None or channel in group.channels):
+            return group.name
+    return OTHER
+
+
+def wide(table: pd.DataFrame) -> pd.DataFrame:
+    """One row per well and day: the raw readings, the role and the context."""
+    raw = table[table["channel"].isin(REVIEW_CHANNELS)]
+    values = raw.pivot(index=["well", "date"], columns="channel", values="value")[REVIEW_CHANNELS]
+    labels = table.drop_duplicates(["well", "date"]).set_index(["well", "date"])[["role", "context"]]
+    return values.join(labels)
+
+
+def changed_days(days: pd.DataFrame) -> pd.Series:
+    """Well-days on which the well changed from the day before."""
+    before = days.groupby(level="well").shift(1)
+
+    def moved(column: str, by: float) -> pd.Series:
+        return (days[column] - before[column]).abs() > by
+
+    def rate_moved(now: pd.Series, then: pd.Series) -> pd.Series:
+        big = np.maximum(now, then) > MIN_VOLUME
+        return big & ((now - then).abs() > RATE_MOVE * np.maximum(now, then))
+
+    liquid, liquid_before = days["oil"] + days["water"], before["oil"] + before["water"]
+    return (
+        moved("choke", CHOKE_MOVE)
+        | moved("hours", HOURS_MOVE)
+        | moved("whp", PRESSURE_MOVE)
+        | moved("dhp", PRESSURE_MOVE)
+        | (days["context"] != before["context"]) & before["context"].notna()
+        | rate_moved(liquid, liquid_before)
+        | rate_moved(days["wi"], before["wi"])
+    )
+
+
+def _pick(rows: pd.DataFrame, count: int, rng: np.random.Generator, used: set) -> pd.DataFrame:
+    """Up to `count` of `rows`, at random, on well-days not used yet."""
+    order = rng.permutation(len(rows))
+    chosen = []
+    for i in order:
+        row = rows.iloc[i]
+        key = (row["well"], row["date"])
+        if key not in used:
+            used.add(key)
+            chosen.append(row)
+            if len(chosen) == count:
+                break
+    return pd.DataFrame(chosen, columns=rows.columns)
+
+
+def draw(table: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
+    """The sample, with the group each item was drawn from. Only the item, well, date and channel are saved."""
+    rng = np.random.default_rng(seed)
+    readings = table[table["channel"].isin(REVIEW_CHANNELS)].reset_index(drop=True)
+    readings = readings.assign(group=[group_of(c, r) for c, r in zip(readings["channel"], readings["reasons"])])
+    used: set = set()
+
+    parts = []
+    for group in GROUPS:
+        rows = readings[readings["group"] == group.name]
+        parts.append(_pick(rows, group.size, rng, used))
+
+    unflagged = readings[(readings["group"] == NO_FLAG) & (readings["trust"] == trust.VALID)]
+    changed = changed_days(wide(table))
+    is_changed = changed.reindex(pd.MultiIndex.from_frame(unflagged[["well", "date"]])).fillna(False).to_numpy()
+    for rows, count, name in (
+        (unflagged[is_changed], CHANGED_DAYS, "changed"),
+        (unflagged[~is_changed], STEADY_DAYS, "steady"),
+    ):
+        days = rows.drop_duplicates(["well", "date"])[["well", "date"]]
+        picked = _pick(days, count, rng, used)
+        for day in picked.itertuples():
+            options = rows[(rows["well"] == day.well) & (rows["date"] == day.date)]
+            parts.append(options.iloc[[int(rng.integers(len(options)))]].assign(group=f"{NO_FLAG}, {name} day"))
+
+    sample = pd.concat(parts, ignore_index=True)
+    sample = sample.iloc[rng.permutation(len(sample))].reset_index(drop=True)
+    sample.insert(0, "item", [f"V{i + 1:03d}" for i in range(len(sample))])
+    return sample[["item", "well", "date", "channel", "group"]]
+
+
+def read_sample(path: Path = SAMPLE_PATH) -> pd.DataFrame:
+    return pd.read_csv(path, parse_dates=["date"])
+
+
+def _number(value: float, digits: int = 6) -> float | None:
+    return None if value is None or (isinstance(value, float) and math.isnan(value)) else round(float(value), digits)
+
+
+def page_data(sample: pd.DataFrame, table: pd.DataFrame) -> dict:
+    """What the page shows for each item: raw readings only."""
+    days = wide(table)
+    by_well = {well: rows.droplevel("well") for well, rows in days.groupby(level="well")}
+    day = pd.Timedelta(days=1)
+    items = []
+    for item in sample.itertuples():
+        rows = by_well[item.well]
+        near = rows.reindex(pd.date_range(item.date - TABLE_DAYS * day, item.date + TABLE_DAYS * day))
+        wide_range = rows.reindex(pd.date_range(item.date - CHART_DAYS * day, item.date + CHART_DAYS * day))
+        others = []
+        for well in data.WELLS:
+            if well == item.well:
+                continue
+            pair = by_well[well].reindex([item.date - day, item.date])[item.channel]
+            if pair.notna().any():
+                others.append({"well": well, "before": _number(pair.iloc[0]), "value": _number(pair.iloc[1])})
+        items.append(
+            {
+                "item": item.item,
+                "well": item.well,
+                "date": item.date.strftime("%Y-%m-%d"),
+                "channel": item.channel,
+                "role": rows.loc[item.date, "role"],
+                "dates": [d.strftime("%Y-%m-%d") for d in near.index],
+                "no_row": (near["context"].isna() | (near["context"] == "no_row")).tolist(),
+                "rows": {c: [_number(v) for v in near[c]] for c in REVIEW_CHANNELS},
+                "chart_dates": [d.strftime("%Y-%m-%d") for d in wide_range.index],
+                "chart": [_number(v) for v in wide_range[item.channel]],
+                "others": others,
+            }
+        )
+    channels = {
+        c: {"label": data.CHANNELS[c].label, "unit": data.CHANNELS[c].unit, "decimals": DECIMALS.get(c, 3)}
+        for c in REVIEW_CHANNELS
+    }
+    digest = hashlib.sha256(sample[["item", "well", "date", "channel"]].to_csv(index=False).encode()).hexdigest()
+    return {"sample": digest[:12], "channels": channels, "order": REVIEW_CHANNELS, "items": items}
+
+
+def page(sample: pd.DataFrame, table: pd.DataFrame) -> str:
+    payload = json.dumps(page_data(sample, table), ensure_ascii=False, separators=(",", ":"))
+    return TEMPLATE_PATH.read_text(encoding="utf-8").replace("__DATA__", payload.replace("</", "<\\/"))
+
+
+def score(labels: pd.DataFrame, table: pd.DataFrame | None = None, sample: pd.DataFrame | None = None) -> pd.DataFrame:
+    """The reviewer's labels against the rules, per group.
+
+    For flagged readings, `agree` counts the decided items the reviewer called a
+    data fault. For readings with no flag, it counts those called anything
+    else. Items labelled can't tell, or not labelled, aren't decided.
+    """
+    table = trust.build() if table is None else table
+    sample = read_sample() if sample is None else sample
+    unknown = set(labels["label"].dropna()) - set(LABELS)
+    if unknown:
+        raise ValueError(f"Unknown labels: {sorted(unknown)}")
+    merged = sample[["item", "well", "date", "channel"]].merge(labels[["item", "label"]], on="item", how="left")
+    keyed = table.set_index(["well", "date", "channel"])["reasons"]
+    reasons = keyed.reindex(pd.MultiIndex.from_frame(merged[["well", "date", "channel"]])).fillna("")
+    merged["group"] = [group_of(c, r) for c, r in zip(merged["channel"], reasons)]
+
+    order = [g.name for g in GROUPS] + [OTHER, CERTAIN, NO_FLAG]
+    rows = []
+    for name in order:
+        part = merged[merged["group"] == name]
+        if part.empty:
+            continue
+        counts = part["label"].value_counts()
+        decided = int(sum(counts.get(label, 0) for label in LABELS[:3]))
+        fault = int(counts.get("data_fault", 0))
+        agree = decided - fault if name == NO_FLAG else fault
+        low, high = faults.wilson(agree, decided)
+        rows.append(
+            {
+                "group": name,
+                "items": len(part),
+                "labelled": int(part["label"].notna().sum()),
+                **{label: int(counts.get(label, 0)) for label in LABELS},
+                "decided": decided,
+                "agree": agree,
+                "agree_pct": round(100 * agree / decided, 1) if decided else float("nan"),
+                "ci_low_pct": round(100 * low, 1),
+                "ci_high_pct": round(100 * high, 1),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
+    command = args[0] if args else "page"
+    if command == "draw":
+        if SAMPLE_PATH.exists():
+            raise SystemExit(f"{SAMPLE_PATH} exists. The labels refer to it, so it isn't drawn again.")
+        sample = draw(trust.build())
+        SAMPLE_PATH.parent.mkdir(exist_ok=True)
+        sample.drop(columns=["group"]).to_csv(SAMPLE_PATH, index=False, date_format="%Y-%m-%d")
+        print(f"{len(sample)} items written to {SAMPLE_PATH}")
+    elif command == "page":
+        PAGE_PATH.parent.mkdir(exist_ok=True)
+        PAGE_PATH.write_text(page(read_sample(), trust.build()), encoding="utf-8")
+        print(f"Page written to {PAGE_PATH}")
+    elif command == "score" and len(args) == 2:
+        print(score(pd.read_csv(args[1])).to_string(index=False))
+    else:
+        raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

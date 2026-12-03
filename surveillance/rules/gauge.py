@@ -145,25 +145,36 @@ def wellhead_dropout(days: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     return whp_zero, wht_zero
 
 
-def findings(days: pd.DataFrame) -> pd.DataFrame:
+def masks(days: pd.DataFrame) -> dict[str, pd.Series]:
+    """Each downhole gauge rule's days, and the days the gauge was working."""
     failed = failed_tail(days)
     zero = (days["dhp"] == 0) | (days["dht"] == 0)
-    dropout = zero & ~failed
-    outage = part_day_outage(days)
-    early = commissioning(days)
+    found = {
+        "failed_gauge": failed,
+        "dropout": zero & ~failed,
+        "part_day_outage": part_day_outage(days),
+        "commissioning": commissioning(days),
+    }
     held_by_channel = {c: held(days, c) for c in HELD_CHANNELS}
-    gauge_held = held_by_channel["dhp"] | held_by_channel["dht"]
-    working = ~(failed | dropout | outage | early | gauge_held)
-    whp_zero, wht_zero = wellhead_dropout(days)
+    found["held"] = held_by_channel["dhp"] | held_by_channel["dht"]
+    working = ~(found["failed_gauge"] | found["dropout"] | found["part_day_outage"])
+    working &= ~(found["commissioning"] | found["held"])
+    found["cold_reading"] = cold(days, working)
+    found["working"] = working & ~found["cold_reading"]
+    found.update({f"held_{c}": mask for c, mask in held_by_channel.items()})
+    return found
 
+
+def findings(days: pd.DataFrame) -> pd.DataFrame:
+    found = masks(days)
+    whp_zero, wht_zero = wellhead_dropout(days)
     frames = [
-        finding_rows(days, failed, GAUGE, "failed_gauge"),
-        finding_rows(days, dropout, GAUGE, "dropout"),
-        finding_rows(days, outage, GAUGE, "part_day_outage"),
-        finding_rows(days, early, GAUGE, "commissioning"),
-        finding_rows(days, cold(days, working), GAUGE, "cold_reading"),
+        finding_rows(days, found[reason], GAUGE, reason)
+        for reason in ("failed_gauge", "dropout", "part_day_outage", "commissioning", "cold_reading")
+    ]
+    frames += [
         finding_rows(days, whp_zero, "whp", "dropout"),
         finding_rows(days, wht_zero, "wht", "dropout"),
     ]
-    frames += [finding_rows(days, mask, c, "held_value") for c, mask in held_by_channel.items()]
+    frames += [finding_rows(days, found[f"held_{c}"], c, "held_value") for c in HELD_CHANNELS]
     return collect(frames)

@@ -19,7 +19,18 @@ from __future__ import annotations
 import pandas as pd
 
 from surveillance import context, data, derived
-from surveillance.rules import FROM_FAILED_INPUT, REASONS, collect, gauge, order, volumes
+from surveillance.rules import (
+    FROM_FAILED_INPUT,
+    REASONS,
+    allocation,
+    collect,
+    gauge,
+    holds,
+    instruments,
+    order,
+    shifts,
+    volumes,
+)
 
 VALID = "valid"
 MISSING = "missing"
@@ -29,7 +40,7 @@ NOT_FITTED = "not_fitted"
 TRUST = (VALID, "allocated", "suspect", FROM_FAILED_INPUT, "failed", MISSING, NOT_FITTED)
 UNUSABLE = {"suspect", FROM_FAILED_INPUT, "failed", MISSING, NOT_FITTED}
 
-RULE_MODULES = (gauge, order, volumes)
+RULE_MODULES = (gauge, order, volumes, instruments, holds, allocation, shifts)
 TABLE_COLUMNS = ["well", "date", "role", "context", "channel", "value", "trust", "reasons"]
 
 

@@ -8,7 +8,7 @@ Not every number in that file is a reading. F-12's downhole gauge failed in Octo
 
 This project gives every reading two labels: what the well was doing that day, and whether the reading can be used, with the reasons.
 
-**Status:** first version in progress. Rules R1 to R9 are built and tested. Rules R10 to R14 and the scoring follow: against faults planted in clean stretches of data, and against a blind review of a sample of days by an engineer.
+**Status:** first version in progress. Rules R1 to R13 are built and tested, and scored against faults planted in clean stretches of the real data. A blind review of 200 readings by an engineer is under way; its scores will be added here.
 
 ## The labels
 
@@ -52,6 +52,14 @@ pytest
 ```
 
 `python -m surveillance` writes the table to `output/trust.parquet`, one row per well, day and reading, and prints a count of readings by channel and trust.
+
+`python -m surveillance.faults` plants faults in clean stretches of the data and scores the rules on them. It takes a few minutes and writes its results to `output/`.
+
+`python -m surveillance.review page` writes the blind review page to `output/blind_review.html`, for the sample in `review/sample.csv`. `python -m surveillance.review score labels.csv` scores the labels saved from that page.
+
+## How well the rules work
+
+Faults of seven kinds were planted in clean stretches of the real data, 93 to 97 of six kinds and 9 field-wide holds, and the whole pipeline was run on each copy. Every gauge hold, dropout, part-day outage, zero-hours day and field-wide hold was caught, all but two by the rule meant for it. R13 caught 70 of 96 gauge shifts after an outage; the ones it missed came with a change in choke or oil rate, where a real step can't be told from a gauge step. R10 caught 37 of 97 water spikes, all of them among the 44 that took the day's water past five times the usual. Across about 40,000 clean readings checked per kind, the rules raised 6 false flags. The details are in [docs/rules.md](docs/rules.md#planted-faults).
 
 ## Data and licence
 
