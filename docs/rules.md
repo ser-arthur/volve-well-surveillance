@@ -48,6 +48,24 @@ What the numbers mean:
 
 ## Blind review
 
-`python -m surveillance.review` draws a sample of 200 readings for an engineer to judge from the raw data alone. 120 carry a flag from a rule that rests on judgement: R3 37, R2 on the wellhead 23, R4 15, R6 12, R9 12, R5 10, R11 8 and R10 3. R7 and R13 have no readings of their own to draw. 80 carry no flag: 50 on days the well changed and 30 on other days. Rules whose findings follow from the data with certainty aren't sampled: R1, R2 on the downhole gauge, R8 and R12. Each item is a different well-day, drawn with seed 2026.
+`python -m surveillance.review` drew a sample of 200 readings to be judged from the raw data alone. 120 carry a flag from a rule that rests on judgement: R3 37, R2 on the wellhead 23, R4 15, R6 12, R9 12, R5 10, R11 8 and R10 3. R7 and R13 have no readings of their own to draw. 80 carry no flag: 50 on days the well changed and 30 on other days. Rules whose findings follow from the data with certainty aren't sampled: R1, R2 on the downhole gauge, R8 and R12. Each item is a different well-day, drawn with seed 2026, and the sample is fixed in `review/sample.csv`.
 
-The sample is fixed in `review/sample.csv`, which lists only the item, well, date and channel. The review page shows the well's raw readings for a week either side and the item's channel for 30 days either side, in shuffled order, with nothing about the rules. The reviewer labels each reading as a data fault, a real change, normal, or can't tell. Scoring looks the flags up again from the trust table, so a later change to a rule shows in the scores.
+Two AI agents labelled every item, each on a different large language model and each briefed as a petroleum engineer with [review/reviewer_brief.md](../review/reviewer_brief.md), which says nothing about the rules. `python -m surveillance.agent_review` writes their batches and collects their answers. Their labels and notes are in `review/labels_agent_a.csv` and `review/labels_agent_b.csv`, and [how-it-works.md](how-it-works.md#blind-review) sets out the method, what the review found and the changes it points to.
+
+The agents gave the same label to 158 of the 200 items (Cohen's kappa 0.68), and agreed on data fault or not for 167 of the 184 items both decided (kappa 0.81).
+
+The share of each rule's decided items that an agent called a data fault, with its 95% interval:
+
+| Rule | Items | Agent A | Agent B | Both agree |
+|---|---|---|---|---|
+| R11 Field-wide hold | 8 | 100% (68 to 100) | 100% (68 to 100) | 100% (68 to 100) |
+| R10 Volume against instruments | 3 | 100% (44 to 100) | 100% (44 to 100) | 100% (44 to 100) |
+| R4 Part-day outage | 15 | 100% (80 to 100) | 100% (80 to 100) | 100% (80 to 100) |
+| R6 Cold reading | 12 | 67% (39 to 86) | 91% (62 to 98) | 88% (53 to 98) |
+| R3 Held value | 37 | 78% (62 to 88) | 86% (72 to 94) | 88% (72 to 95) |
+| R2 Dropout, at the wellhead | 23 | 73% (52 to 87) | 25% (11 to 47) | 50% (24 to 76) |
+| R9 Volumes and hours | 12 | 30% (11 to 60) | 30% (11 to 60) | 43% (16 to 75) |
+| R5 Commissioning | 10 | 10% (2 to 40) | 14% (3 to 51) | 17% (3 to 56) |
+| No flag: share judged sound | 80 | 95% (88 to 98) | 100% (95 to 100) | 100% (95 to 100) |
+
+`python -m surveillance.review score review/labels_agent_a.csv` reproduces a column. The scores are for the rules as they stood when the sample was drawn.

@@ -8,7 +8,7 @@ An unusual number in that file has two possible explanations: the record is wron
 
 This project gives every reading two labels: what the well was doing that day, and whether the reading can be used, with the reasons. Nothing is deleted, and real well events stay usable, so a later step can look for abnormal behaviour in readings it can trust. [docs/how-it-works.md](docs/how-it-works.md) explains the reasoning from start to finish.
 
-**Status:** first version in progress. Rules R1 to R13 are built and tested, and scored against faults planted in clean stretches of the real data. A blind review of 200 readings by an engineer is under way; its scores will be added here.
+**Status:** first version in progress. Rules R1 to R13 are built and tested, and scored against faults planted in clean stretches of the real data and a blind review of 200 readings by two AI agents. The review points to changes in five rules and one new check, which come next.
 
 ## The labels
 
@@ -43,6 +43,8 @@ Every label other than `valid`, `missing` and `not_fitted` comes with the reason
 
 Faults of seven kinds were planted in clean stretches of the real data, 93 to 97 of six kinds and 9 field-wide holds, and the whole pipeline was run on each copy. Every gauge hold, dropout, part-day outage, zero-hours day and field-wide hold was caught, all but two by the rule meant for it. R13 caught 70 of 96 gauge shifts after an outage; the ones it missed came with a change in choke or oil rate, where a real step can't be told from a gauge step. R10 caught 37 of 97 water spikes, all of them among the 44 that took the day's water past five times the usual. Across about 40,000 clean readings checked per kind, the rules raised 6 false flags. The details are in [docs/rules.md](docs/rules.md#planted-faults).
 
+A blind review then judged 200 real readings, 120 flagged and 80 not, without seeing the rules. Two AI agents, each briefed as a petroleum engineer and each running on a different language model, labelled every item independently, and agreed on data fault or not for 91% of the items both decided. Both confirmed every flag they saw from R4, R10 and R11, and most from R3 and R6. They found that R5 and two of R9's checks mostly flag readings that are right, and split over zero wellhead readings. The review also drew attention to the injectors' choke pressure drop, which reads exactly zero on every day and is labelled valid. [docs/how-it-works.md](docs/how-it-works.md#blind-review) has the results, the changes they point to and the limits of a review by agents.
+
 ## Run it
 
 Python 3.12 or later.
@@ -59,7 +61,7 @@ pytest
 
 `python -m surveillance.faults` plants faults in clean stretches of the data and scores the rules on them. It takes a few minutes and writes its results to `output/`.
 
-`python -m surveillance.review page` writes the blind review page to `output/blind_review.html`, for the sample in `review/sample.csv`. `python -m surveillance.review score labels.csv` scores the labels saved from that page.
+`python -m surveillance.review page` writes the blind review page to `output/blind_review.html`, for the sample in `review/sample.csv`. `python -m surveillance.review score labels.csv` scores the labels saved from that page, or the agents' labels in `review/`. `python -m surveillance.agent_review` writes the agents' batches and collects their answers.
 
 ## Data and licence
 

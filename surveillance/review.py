@@ -62,6 +62,59 @@ PRESSURE_MOVE = 5.0
 RATE_MOVE = 0.25
 MIN_VOLUME = 100.0
 
+# Well-days examined by hand while the rules were built: those the tests name,
+# and every well on the dates of the field-wide holds, the shared gas ratio and
+# the 2016 faults that turned out not to be a hold. Scores are also given
+# without these, since a rule built from a case is sure to agree with it.
+STUDIED_DAYS = {
+    ("F-1 C", "2014-04-21"),
+    ("F-11", "2013-07-24"),
+    ("F-11", "2015-01-17"),
+    ("F-12", "2008-04-23"),
+    ("F-12", "2008-05-20"),
+    ("F-12", "2008-05-21"),
+    ("F-12", "2008-05-24"),
+    ("F-12", "2008-05-25"),
+    ("F-12", "2008-06-29"),
+    ("F-12", "2008-06-30"),
+    ("F-12", "2008-11-22"),
+    ("F-12", "2009-03-29"),
+    ("F-12", "2010-10-11"),
+    ("F-12", "2010-10-12"),
+    ("F-12", "2012-08-13"),
+    ("F-14", "2008-05-20"),
+    ("F-14", "2008-05-22"),
+    ("F-14", "2008-11-03"),
+    ("F-14", "2009-03-03"),
+    ("F-14", "2009-04-07"),
+    ("F-14", "2010-02-25"),
+    ("F-14", "2012-08-13"),
+    ("F-14", "2012-09-02"),
+    ("F-14", "2013-09-27"),
+    ("F-14", "2014-06-27"),
+    ("F-14", "2016-07-30"),
+    ("F-14", "2016-07-31"),
+    ("F-14", "2016-08-01"),
+    ("F-14", "2016-08-02"),
+    ("F-15 D", "2016-07-10"),
+    ("F-15 D", "2016-07-11"),
+    ("F-15 D", "2016-07-12"),
+    ("F-15 D", "2016-07-13"),
+    ("F-15 D", "2016-08-01"),
+    ("F-15 D", "2016-08-02"),
+}
+STUDIED_DATES = {
+    "2014-08-22",
+    "2014-08-23",
+    "2014-08-24",
+    "2015-01-18",
+    "2015-01-19",
+    "2015-06-15",
+    "2016-08-06",
+    "2016-08-07",
+    "2016-09-02",
+}
+
 NO_FLAG = "No flag"
 CERTAIN = "Certain by construction"
 OTHER = "Other"
@@ -241,7 +294,18 @@ def page(sample: pd.DataFrame, table: pd.DataFrame) -> str:
     return TEMPLATE_PATH.read_text(encoding="utf-8").replace("__DATA__", payload.replace("</", "<\\/"))
 
 
-def score(labels: pd.DataFrame, table: pd.DataFrame | None = None, sample: pd.DataFrame | None = None) -> pd.DataFrame:
+def studied(well: str, date: pd.Timestamp) -> bool:
+    """Whether a well-day was among the cases examined while the rules were built."""
+    day = pd.Timestamp(date).strftime("%Y-%m-%d")
+    return (well, day) in STUDIED_DAYS or day in STUDIED_DATES
+
+
+def score(
+    labels: pd.DataFrame,
+    table: pd.DataFrame | None = None,
+    sample: pd.DataFrame | None = None,
+    leave_out_studied: bool = False,
+) -> pd.DataFrame:
     """The reviewer's labels against the rules, per group.
 
     For flagged readings, `agree` counts the decided items the reviewer called a
@@ -250,6 +314,8 @@ def score(labels: pd.DataFrame, table: pd.DataFrame | None = None, sample: pd.Da
     """
     table = trust.build() if table is None else table
     sample = read_sample() if sample is None else sample
+    if leave_out_studied:
+        sample = sample[[not studied(w, d) for w, d in zip(sample["well"], sample["date"])]]
     unknown = set(labels["label"].dropna()) - set(LABELS)
     if unknown:
         raise ValueError(f"Unknown labels: {sorted(unknown)}")

@@ -139,9 +139,9 @@ Two questions need answering. Do the rules work as designed? That is verificatio
 |---|---|---|---|
 | Tests on known cases | Our own audit of the data | Each rule does what it was meant to do | The rules were built from these cases, so the check is partly circular |
 | Planted faults | Faults we put into clean data ourselves, so the truth is certain | How many faults of each kind get caught, and how many clean readings get flagged by mistake | Real faults may not look like the ones we invented, and no real well events appear in it |
-| Blind review | An engineer's judgement on real readings | How often a flag is right on the real record, and what the rules miss | It rests on one person's judgement, and some groups are small |
+| Blind review | Judgement on real readings, by two AI agents briefed as engineers, who never saw the rules | How often a flag is right on the real record, and what the rules miss | The agents are AI models, no engineer has checked their labels yet, and some groups are small |
 
-As an analogy from machine learning: the rules are a model written by hand, the known cases are its training data, the planted faults are a test set with certain answers, and the blind review is a held-out test set labelled by a person.
+As an analogy from machine learning: the rules are a model written by hand, the known cases are its training data, the planted faults are a test set with certain answers, and the blind review is a held-out test set labelled by reviewers who never saw the model.
 
 ### Tests on known cases
 
@@ -167,7 +167,7 @@ The misses are where the rules can't tell a fault from a real change. R13 misses
 
 ### Blind review
 
-The first two kinds of evidence share a limit: in both, we wrote the answer key. The blind review gets an answer key from someone else, on the real record, where real well events appear.
+The first two kinds of evidence share a limit: in both, we wrote the answer key. The blind review gets an answer key from reviewers who never saw the rules, on the real record, where real well events appear.
 
 **How the sample was drawn.** The review covers 200 readings, chosen in five steps.
 
@@ -195,22 +195,61 @@ The sample leans towards change days on purpose. On a quiet day almost every rea
 
 5. Each reading comes from a different well-day. The 200 are shuffled and numbered V001 to V200, so their order gives nothing away. One random generator, started from seed 2026, makes every choice in turn: the draws within each rule, the unflagged days and readings, and the shuffle. Anyone who runs the same code gets the same 200 in the same order. The sample is kept in `review/sample.csv`, which lists only the item, well, date and channel.
 
-**What the reviewer sees.** For each item, one reading to judge, with the well's raw data for a week either side, that reading over 30 days either side, and the same channel on the other wells. The reviewer doesn't see whether a rule flagged it, or why, and the items are shuffled. Each item is one reading. The rest of the day is there as evidence for judging it.
+**Who reviewed it.** Two AI agents, set up as a review panel. Each judged every item on its own, and their agreement was measured. This is the kind of first pass agents could take in surveillance work: going through every flag the same way and writing down why, so that an engineer's time goes to the items they disagree on or can't decide. Each agent ran on a different large language model, both from the same provider, and was briefed as a petroleum engineer with experience of production surveillance in the North Sea: what Volve is, what each reading means and how it is recorded, and what the four labels mean. The brief is in [review/agent_brief.md](../review/agent_brief.md). It names no rule, threshold or known case, since an agent that knew the rules would grade them with the answers showing. Each agent worked through the 200 items in 10 batches of 20, each batch a fresh instance with no memory of the others, and gave every item one label and a short note. Their records show that each instance opened only its own two batch files and wrote its answer, and did nothing else. The labels and notes are in `review/labels_agent_a.csv` and `review/labels_agent_b.csv`. The review page is ready for an engineer to label the same items, so the agents' labels can be checked against a person's.
 
-**What the reviewer decides.** Whether the reading is a data fault, a real change, normal, or can't be told from what's shown. This is an engineer's judgement, made the way it would be on a real asset: does the reading fit the physics, the other readings that day, the other wells and the well's own history? It isn't written down as rules, because rules written for the review would bring back the circularity the review is there to break. The reviewer can add a note on each item to record the reasoning.
+**What an agent sees.** For each item, as text: the reading to judge, the well's daily readings for a week either side, that channel over 30 days either side, and the same channel on the other wells. Nothing says whether a rule flagged it, or why, and the items are shuffled. Each item is one reading. The rest of the data is there as evidence for judging it.
+
+**What an agent decides.** Whether the reading is a data fault, a real change, normal, or can't be told from what's shown, judged the way an engineer would on a real asset: does the reading fit the physics, the other readings that day, the other wells and the well's own history? The brief doesn't turn that judgement into rules, because rules written for the review would bring back the circularity the review is there to break.
 
 **How it is scored.** Each reviewed reading falls into one of four outcomes:
 
-| | Reviewer says: data fault | Reviewer says: real change or normal |
+| | Agent says: data fault | Agent says: real change or normal |
 |---|---|---|
 | **A rule flagged it** | True positive: the rule was right | False positive: a false alarm, often a well event mistaken for a fault |
 | **No rule flagged it** | False negative: a fault the rules missed | True negative |
 
-Items marked "can't tell" are counted and kept out of the scores. For each rule, the share of its flags the reviewer confirms is reported with a 95% interval. Each rule is sampled at its own rate, so its score stands on its own; a single figure for all flags together has to weight each rule by its share of the 1,266 flagged readings. The unflagged readings give the share of faults the rules miss, on those days.
+Items marked "can't tell" are counted and kept out of the scores. For each rule, the share of its flags an agent confirms is reported, with a 95% interval in [rules.md](rules.md#blind-review). Each rule is sampled at its own rate, so its score stands on its own; a single figure for all flags together weights each rule by its share of the 1,266 flagged readings. The two agents are scored separately. Where both give an item the same label, that label is their consensus. The scores are for the rules as they stood when the sample was drawn.
 
-**Its limits.** The reviewer helped build the project and has seen some of the cases the rules were built from. Some of those cases may come up in the sample, so the scores are reported twice: on all items, and on the items that weren't among the cases studied while building the rules. The unflagged sample leans towards days the well changed, so its miss rate describes those days. A second reviewer labelling the same items would show how far two engineers agree.
+**How far the agents agree.** They gave the same label to 158 of the 200 items (79%, Cohen's kappa 0.68). On the question that matters most, data fault or not, they agreed on 167 of the 184 items both decided (91%, kappa 0.81). Of the 17 items they split on, 8 are zero wellhead readings, 4 held values, 3 cold readings and 2 readings no rule flagged.
 
-**Results:** pending, until the review is complete.
+**Results.**
+
+| Rule | Items | Agent A confirms | Agent B confirms | Both agree, and confirm |
+|---|---|---|---|---|
+| R11 Field-wide hold | 8 | 8 of 8 | 8 of 8 | 8 of 8 |
+| R10 Volume against instruments | 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| R4 Part-day outage | 15 | 15 of 15 | 15 of 15 | 15 of 15 |
+| R6 Cold reading | 12 | 8 of 12 | 10 of 11 | 7 of 8 |
+| R3 Held value | 37 | 28 of 36 | 32 of 37 | 28 of 32 |
+| R2 Dropout, at the wellhead | 23 | 16 of 22 | 5 of 20 | 5 of 10 |
+| R9 Volumes and hours | 12 | 3 of 10 | 3 of 10 | 3 of 7 |
+| R5 Commissioning | 10 | 1 of 10 | 1 of 7 | 1 of 6 |
+
+Among the 80 readings no rule flagged, Agent A called 4 a data fault out of 78 it decided, Agent B none, and the two agreed on none. Weighted by each rule's share of all flags, Agent A confirms 72% of flags, Agent B 55% and their consensus 67%. Most of the gap between the two agents is R2 at the wellhead, the largest group.
+
+32 of the items fall on well-days studied while the rules were built. Leaving them out, R4 keeps 12 of 12 with both agents, R3 is confirmed on 25 of 33 by Agent A and 29 of 34 by Agent B, R9 falls to 1 of 8 and 1 of 7, and R2 and R5 don't change. Every R6, R10 and R11 item was on a studied day, so for those three the review adds little to the tests.
+
+**What the review found.** Read together with the agents' notes, the scores point to six things.
+
+- **R4, R10 and R11 hold up.** Every item was confirmed by both agents.
+- **R3 mostly holds up.** Its false flags are of two kinds. An annulus reading less than a thousandth of a bar from zero rounds to a repeat, though it is only noise around zero. And a very steady signal, such as a downhole temperature drifting by thousandths of a degree a day, can sit flat for days in the data system. The agents split on the second: Agent A judged the value close enough to right, Agent B judged the gauge stuck.
+- **R2 at the wellhead split the agents.** Agent A called all 12 zero wellhead temperatures data faults, since a wellhead on a North Sea platform can't read 0 °C. Agent B called 7 of them normal, as the file's usual value for a well that isn't flowing, which describes how the record was kept and doesn't make the number a temperature. On zero wellhead pressures, all on wells shut in or not yet started, both agents mostly judged the reading right: a well with no pressure in it can read zero.
+- **R9 confirms negative volumes, 2 of 2, and its two mismatch checks often flag the wrong reading.** Where a small volume met zero hours on stream, between 0.1 and 50 Sm³ on the sampled days, both agents judged the zero hours right and the volume a trace of leak-by, and R9 flags the hours. Where a well had hours on stream and no volume, the hours were often a well opened without flowing. The one case with flowing pressures, both agents called a fault.
+- **R5 marks real readings as suspect.** Both agents judged readings from before a well's first production to be real: a newly completed well, shut in, with its gauge reading the reservoir. These are the first reservoir pressures each new well recorded. The one fault both found was the day F-14's gauge came alive part-way through.
+- **The injectors' choke pressure drop is labelled valid, and may be no reading at all.** Three of Agent A's four misses are this channel. 14 of the 80 unflagged items are F-4 or F-5's choke pressure drop as injectors, and it reads exactly zero on every one of the 6,185 days the two wells report it as injectors, while they inject thousands of Sm³ a day. The agents mostly called it normal, as the channel's usual value: Agent A called 3 of the 14 faults and 2 can't tell, and Agent B 2 can't tell. Our reading, which the agents don't settle, is that no live instrument reads exactly zero for eight and a half years under flow, so the channel is effectively not fitted on the injectors.
+
+On R6, the agents split over the 2016 well kills: Agent A read the cold downhole readings as cold kill fluid reaching the gauge, a real event, and Agent B as the gauge failing. R6 also flags the downhole pressure alongside a cold temperature. On the one flowing day in the sample where only the temperature was off, both agents judged the pressure right.
+
+**Changes the review points to.** None is applied yet. The scores above are for the rules as they stood when the sample was drawn, and a rule changed in answer to this review can only be scored fairly on a fresh sample.
+
+- Treat a channel that reads exactly zero on every day of a well's role as not fitted. That covers the injectors' choke pressure drop, and it is the one change here that goes beyond what the agents said.
+- Stop R5 marking readings before first production as suspect; the context already says the well hadn't started. The day a gauge comes alive part-way needs a check of its own.
+- In R9, flag the volume when a small volume meets zero hours, and flag a missing volume only when the choke and wellhead show the well flowed.
+- In R3, leave out readings within 0.01 of zero.
+- In R2 at the wellhead, keep zero temperatures as faults, and leave zero pressures alone on days the well was shut in or not yet started. That is 245 of R2's 249 wellhead pressure flags.
+- In R6, flag the temperature alone. Whether a kill's cold readings are a fault or an event is a question for an engineer.
+
+**Its limits.** The agents run on AI models from the same provider, so they may share blind spots, and they are less independent than an outside engineer would be. No engineer has checked their labels yet. Their agreement shows that the labels are consistent; it can't show they are right. Where they split, the split is often over how to read the brief, such as whether a zero that stands in for a missing reading counts as wrong. The unflagged sample leans towards days the well changed, so its miss rate describes those days, and 14 of its 80 items are the injectors' choke pressure drop at zero, which makes the unflagged items easier to judge than they look.
 
 ## 9. Limits
 
@@ -218,11 +257,11 @@ Items marked "can't tell" are counted and kept out of the scores. For each rule,
 - Volumes are shared out from the field's total. R12 finds gas booked with a shared ratio; any other effect of how volumes were allocated is invisible in this file.
 - The context comes from hours and volumes alone, as recorded.
 - R10 finds only large jumps, at steady instruments. R13 can't separate a gauge step from a real one while production is changing.
-- The blind review rests on one reviewer.
+- The blind review rests on two AI agents, with no engineer's labels yet.
 
 ## 10. What comes next
 
-- Score the blind review, then fix or drop any rule the scores don't support, and publish the results.
+- Decide on the changes the blind review points to, then score the changed rules on a fresh sample, with the same agents and, when there is time, an engineer.
 - Use the choke, wellhead temperature and pressure trend as checks on the context.
 - Plot trusted shut-in downhole pressures over time for each well, as a view of reservoir pressure.
 - Look for abnormal behaviour using only trusted readings.

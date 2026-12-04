@@ -21,7 +21,12 @@ def prose(path: Path) -> list[str]:
     return pieces
 
 
-DOCS = [ROOT / "README.md", ROOT / "docs" / "rules.md", ROOT / "docs" / "how-it-works.md"]
+DOCS = [
+    ROOT / "README.md",
+    ROOT / "docs" / "rules.md",
+    ROOT / "docs" / "how-it-works.md",
+    ROOT / "review" / "reviewer_brief.md",
+]
 TEXT = [piece for path in DOCS for piece in prose(path)] + [r.text for r in REASONS.values()]
 
 

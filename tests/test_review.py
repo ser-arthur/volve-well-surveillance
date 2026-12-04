@@ -136,3 +136,19 @@ def test_score_counts_agreement_per_group(table, sample):
 def test_score_refuses_unknown_labels(table, sample):
     with pytest.raises(ValueError):
         review.score(sample.assign(label="fault"), table, sample)
+
+
+def test_studied_cases_are_the_ones_the_tests_name(sample):
+    assert review.studied("F-12", pd.Timestamp("2008-05-24"))
+    assert review.studied("F-1 C", pd.Timestamp("2015-01-18"))
+    assert not review.studied("F-1 C", pd.Timestamp("2008-05-24"))
+    on_studied_days = sum(review.studied(w, d) for w, d in zip(sample["well"], sample["date"]))
+    assert on_studied_days == 32
+
+
+def test_score_can_leave_out_studied_cases(table, sample):
+    labels = sample.assign(label="cant_tell")
+    all_items = review.score(labels, table, sample)
+    without = review.score(labels, table, sample, leave_out_studied=True)
+    assert all_items["items"].sum() == 200
+    assert without["items"].sum() == 168
