@@ -4,7 +4,9 @@ A reading's trust starts from whether it exists:
 
 - not_fitted: the well never reports this channel in its role that day (the
   injectors have no downhole gauge, and F-5 reported no wellhead readings
-  while it injected);
+  while it injected). A measured channel that reads exactly zero on every day
+  of a role counts as not fitted too: no working instrument does that, and
+  the injectors' choke pressure drop is the case in this file;
 - missing: no value that day;
 - valid: a value, until a rule says otherwise.
 
@@ -55,9 +57,18 @@ def _long(days: pd.DataFrame, channels: list[str]) -> pd.DataFrame:
 
 
 def _fitted(days: pd.DataFrame, channels: list[str]) -> pd.DataFrame:
-    """Whether each well reports each channel in each role."""
+    """Whether each well reports each channel in each role.
+
+    A measured channel has to report something other than zero.
+    """
     rows = days[days["has_row"]]
-    reported = rows.groupby(["well", "role"])[channels].agg(lambda s: s.notna().any())
+
+    def reports(s: pd.Series) -> bool:
+        if s.name in data.CHANNELS and data.CHANNELS[s.name].kind == data.MEASURED:
+            return bool((s.fillna(0) != 0).any())
+        return bool(s.notna().any())
+
+    reported = rows.groupby(["well", "role"])[channels].agg(reports)
     return reported.reset_index().melt(id_vars=["well", "role"], var_name="channel", value_name="fitted")
 
 

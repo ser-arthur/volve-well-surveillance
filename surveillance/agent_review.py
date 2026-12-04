@@ -7,11 +7,11 @@ judge, the well's daily readings for a week either side, that channel for 30
 days either side, and the same channel on the other wells. Nothing in a batch
 says whether a rule flagged an item.
 
-Run from the repo root:
+Run from the repo root, with SAMPLE in place of the first sample when given:
 
-    python -m surveillance.agent_review batches DIR           writes the batch files to DIR
-    python -m surveillance.agent_review collect DIR OUT.csv   reads answer files from DIR into one labels file
-    python -m surveillance.agent_review agree A.csv B.csv     how far two agents agree
+    python -m surveillance.agent_review batches DIR [SAMPLE]           writes the batch files to DIR
+    python -m surveillance.agent_review collect DIR OUT.csv [SAMPLE]   collects the answers from DIR
+    python -m surveillance.agent_review agree A.csv B.csv              how far two agents agree
 """
 
 from __future__ import annotations
@@ -140,16 +140,18 @@ def agreement(a: pd.Series, b: pd.Series) -> dict:
 
 def main(argv: list[str] | None = None) -> None:
     args = sys.argv[1:] if argv is None else argv
-    if args[:1] == ["batches"] and len(args) == 2:
+    if args[:1] == ["batches"] and len(args) in (2, 3):
         folder = Path(args[1])
         folder.mkdir(parents=True, exist_ok=True)
-        payload = review.page_data(review.read_sample(), trust.build())
+        sample = review.read_sample(Path(args[2])) if len(args) == 3 else review.read_sample()
+        payload = review.page_data(sample, trust.build())
         files = batches(payload)
         for name, text in files:
             (folder / name).write_text(text, encoding="utf-8")
         print(f"{len(files)} files written to {folder}")
-    elif args[:1] == ["collect"] and len(args) == 3:
-        labels = collect(Path(args[1]), review.read_sample())
+    elif args[:1] == ["collect"] and len(args) in (3, 4):
+        sample = review.read_sample(Path(args[3])) if len(args) == 4 else review.read_sample()
+        labels = collect(Path(args[1]), sample)
         labels.to_csv(args[2], index=False, date_format="%Y-%m-%d")
         print(f"{len(labels)} labels written to {args[2]}")
     elif args[:1] == ["agree"] and len(args) == 3:

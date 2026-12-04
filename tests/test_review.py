@@ -15,14 +15,22 @@ def sample():
 
 
 @pytest.fixture(scope="module")
-def drawn(table):
-    return review.draw(table)
+def sample_2():
+    return review.read_sample(review.SAMPLE_2_PATH)
+
+
+@pytest.fixture(scope="module")
+def drawn(table, sample):
+    return review.draw(table, seed=review.SEED_2, exclude=sample, prefix="W")
 
 
 @pytest.mark.parametrize(
     ("channel", "reasons", "group"),
     [
         ("dhp", "", review.NO_FLAG),
+        ("dhp", "commissioning", review.NO_FLAG),
+        ("dht", "pumped_in", review.NO_FLAG),
+        ("dhp", "first_day_back,commissioning", "R4 part-day outage"),
         ("gas", "allocated_gas", review.NO_FLAG),
         ("dhp", "failed_gauge", review.CERTAIN),
         ("dht", "dropout", review.CERTAIN),
@@ -32,7 +40,6 @@ def drawn(table):
         ("dht", "cold_reading,temperature_order", "R6 cold reading"),
         ("whp", "held_value,field_hold", "R11 field-wide hold"),
         ("dhp", "held_value,commissioning", "R3 held value"),
-        ("dhp", "commissioning", "R5 commissioning"),
         ("choke", "choke_range", "R7 physical order"),
         ("hours", "volume_without_hours", "R9 volumes and hours"),
         ("water", "volume_against_instruments", "R10 volume against instruments"),
@@ -49,25 +56,33 @@ def test_r7_never_flags_a_reading_on_its_own(table):
     assert groups == {"R4 part-day outage", "R6 cold reading"}
 
 
-def test_the_draw_fills_each_group(drawn):
+def test_the_second_draw_fills_each_group_it_can(drawn):
     expected = {
-        "R11 field-wide hold": 8,
-        "R10 volume against instruments": 3,
-        "R4 part-day outage": 15,
-        "R6 cold reading": 12,
-        "R3 held value": 37,
-        "R2 wellhead dropout": 23,
-        "R9 volumes and hours": 12,
-        "R5 commissioning": 10,
         "No flag, changed day": 50,
+        "R3 held value": 37,
         "No flag, steady day": 30,
+        "R2 wellhead dropout": 23,
+        "R4 part-day outage": 15,
+        "R9 volumes and hours": 12,
+        "R11 field-wide hold": 8,
+        "R6 cold reading": 2,
     }
     assert drawn["group"].value_counts().to_dict() == expected
-    assert len(drawn) == 200
+    assert len(drawn) == 177
 
 
-def test_the_draw_is_repeatable(table, drawn):
-    assert review.draw(table).equals(drawn)
+def test_the_draw_is_repeatable(table, sample, drawn):
+    assert review.draw(table, seed=review.SEED_2, exclude=sample, prefix="W").equals(drawn)
+
+
+def test_the_second_sample_is_the_second_draw_and_shares_no_well_day_with_the_first(sample, sample_2, drawn):
+    assert sample_2.columns.tolist() == ["item", "well", "date", "channel"]
+    assert sample_2["item"].tolist() == [f"W{i:03d}" for i in range(1, 178)]
+    assert sample_2["well"].tolist() == drawn["well"].tolist()
+    assert sample_2["channel"].tolist() == drawn["channel"].tolist()
+    assert (sample_2["date"].to_numpy() == pd.to_datetime(drawn["date"]).to_numpy()).all()
+    assert not sample_2.duplicated(["well", "date"]).any()
+    assert not set(zip(sample_2["well"], sample_2["date"])) & set(zip(sample["well"], sample["date"]))
 
 
 def test_each_item_is_its_own_well_day(sample):
@@ -87,7 +102,7 @@ def test_the_unflagged_items_are_valid_readings(table, drawn):
     assert len(unflagged) == 80
     rows = keyed.loc[list(zip(unflagged["well"], unflagged["date"], unflagged["channel"]))]
     assert (rows["trust"] == trust.VALID).all()
-    assert (rows["reasons"] == "").all()
+    assert all(review.group_of(c, r) == review.NO_FLAG for c, r in zip(unflagged["channel"], rows["reasons"]))
 
 
 def test_the_page_shows_the_raw_values_in_sample_order(table, sample):
@@ -120,15 +135,15 @@ def test_the_page_text_meets_the_copy_standard():
         check(sentence)
 
 
-def test_score_counts_agreement_per_group(table, sample):
+def test_score_counts_agreement_per_group(table, sample_2):
     keyed = table.set_index(["well", "date", "channel"])["reasons"]
-    reasons = keyed.loc[list(zip(sample["well"], sample["date"], sample["channel"]))].to_numpy()
-    groups = [review.group_of(c, r) for c, r in zip(sample["channel"], reasons)]
-    labels = sample.assign(label=["normal" if g == review.NO_FLAG else "data_fault" for g in groups])
+    reasons = keyed.loc[list(zip(sample_2["well"], sample_2["date"], sample_2["channel"]))].to_numpy()
+    groups = [review.group_of(c, r) for c, r in zip(sample_2["channel"], reasons)]
+    labels = sample_2.assign(label=["normal" if g == review.NO_FLAG else "data_fault" for g in groups])
     labels.loc[labels.index[:3], "label"] = None
-    scores = review.score(labels, table, sample).set_index("group")
-    assert scores["items"].sum() == 200
-    assert scores["labelled"].sum() == 197
+    scores = review.score(labels, table, sample_2).set_index("group")
+    assert scores["items"].sum() == 177
+    assert scores["labelled"].sum() == 174
     assert (scores["agree"] == scores["decided"]).all()
     assert scores.loc[review.NO_FLAG, "items"] == 80
 

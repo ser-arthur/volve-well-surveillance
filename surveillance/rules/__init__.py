@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+VALID = "valid"
 FAILED = "failed"
 FROM_FAILED_INPUT = "from_failed_input"
 SUSPECT = "suspect"
@@ -35,14 +36,28 @@ REASONS = {
         "Pressure and temperature both sit at the same fraction of the day before or after: the gauge worked "
         "for part of the day, and the missing hours counted as zero.",
     ),
+    "first_day_back": Reason(
+        "R4",
+        SUSPECT,
+        "One of the gauge's first days back after reading zero, with pressure and temperature both well below "
+        "the next day's: it worked for part of the day.",
+    ),
     "commissioning": Reason(
-        "R5", SUSPECT, "Read before the well first produced, while it was being brought into service."
+        "R5",
+        VALID,
+        "Read before the well first produced: a real reading of a well not yet started, kept as a note.",
     ),
     "cold_reading": Reason(
         "R6",
         SUSPECT,
         "The gauge is more than 5 °C colder than usual for this well in the same state: shut in, against its "
         "typical shut-in temperature; flowing, against its previous 30 days of flowing.",
+    ),
+    "pumped_in": Reason(
+        "R6",
+        VALID,
+        "Cold on a shut-in day just after the wellhead and downhole pressures rose: fluid was being pumped into "
+        "the well, as in a bullhead kill. A real reading of a well event, kept as a note.",
     ),
     "pressure_order": Reason(
         "R7", SUSPECT, "Downhole pressure below wellhead pressure, which the column of fluid between them rules out."
@@ -61,9 +76,17 @@ REASONS = {
         "R8", FROM_FAILED_INPUT, "Calculated from a reading on the same day that failed or is suspect."
     ),
     "volume_without_hours": Reason(
-        "R9", SUSPECT, "A volume was booked to the well on a day with zero hours on stream."
+        "R9",
+        SUSPECT,
+        "A volume was booked to the well on a day with zero hours on stream. A volume under a tenth of the "
+        "well's usual full day is flagged itself; a larger one flags the hours, since it shows the well flowed.",
     ),
-    "hours_without_volume": Reason("R9", SUSPECT, "The well was on stream, and no volume was booked to it."),
+    "hours_without_volume": Reason(
+        "R9",
+        SUSPECT,
+        "The well was on stream, its wellhead warmed to at least half its usual flowing temperature, and no "
+        "volume was booked to it.",
+    ),
     "negative_volume": Reason("R9", SUSPECT, "A negative volume."),
     "volume_against_instruments": Reason(
         "R10",

@@ -18,12 +18,19 @@ each item in shuffled order, and the page shows only the raw data, so the
 reviewer can't tell which items were flagged. Scoring looks the flags up again
 in the trust table, so a later change to a rule shows in the scores.
 
-The sample is drawn once and kept in review/sample.csv, since the reviewer's
-labels refer to it. Run from the repo root:
+Reasons that leave a reading valid, such as R5's note on readings from before
+a well started, don't count as flags here.
 
-    python -m surveillance.review draw          writes review/sample.csv, if it doesn't exist
-    python -m surveillance.review page          writes output/blind_review.html
-    python -m surveillance.review score FILE    scores a labels.csv saved from the page
+Each sample is drawn once and kept, since the labels refer to it. The first,
+in review/sample.csv, was drawn with seed 2026 before the rules were changed in
+answer to its review. The second, in review/sample_round2.csv, was drawn with
+seed 2027 after those changes, from well-days the first doesn't use, to score
+the changed rules. Run from the repo root:
+
+    python -m surveillance.review draw                 writes review/sample.csv, if it doesn't exist
+    python -m surveillance.review draw2                writes review/sample_round2.csv, if it doesn't exist
+    python -m surveillance.review page                 writes output/blind_review.html for the first sample
+    python -m surveillance.review score FILE [SAMPLE]  scores a labels file, against the first sample or SAMPLE
 """
 
 from __future__ import annotations
@@ -39,13 +46,16 @@ import numpy as np
 import pandas as pd
 
 from surveillance import data, faults, trust
+from surveillance.rules import ALLOCATED, REASONS, VALID
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_PATH = ROOT / "review" / "sample.csv"
+SAMPLE_2_PATH = ROOT / "review" / "sample_round2.csv"
 PAGE_PATH = ROOT / "output" / "blind_review.html"
 TEMPLATE_PATH = Path(__file__).resolve().parent / "review_page.html"
 
 SEED = 2026
+SEED_2 = 2027
 CHANGED_DAYS = 50
 STEADY_DAYS = 30
 TABLE_DAYS = 7
@@ -133,7 +143,7 @@ class Group:
 GROUPS = (
     Group("R11 field-wide hold", frozenset({"field_hold"}), None, 8),
     Group("R10 volume against instruments", frozenset({"volume_against_instruments"}), None, 3),
-    Group("R4 part-day outage", frozenset({"part_day_outage"}), None, 15),
+    Group("R4 part-day outage", frozenset({"part_day_outage", "first_day_back"}), None, 15),
     Group("R6 cold reading", frozenset({"cold_reading"}), None, 12),
     Group("R13 level shift", frozenset({"level_shift"}), None, 5),
     Group(
@@ -147,13 +157,12 @@ GROUPS = (
         None,
         12,
     ),
-    Group("R5 commissioning", frozenset({"commissioning"}), None, 10),
 )
 
 
 def group_of(channel: str, reasons: str) -> str:
     """The group a reading belongs to, from its channel and its reasons."""
-    found = set(reasons.split(",")) - {"", "allocated_gas"}
+    found = {r for r in reasons.split(",") if r and REASONS[r].trust not in (VALID, ALLOCATED)}
     if not found:
         return NO_FLAG
     if "failed_gauge" in found or "from_failed_input" in found or ("dropout" in found and channel in DOWNHOLE):
@@ -210,12 +219,15 @@ def _pick(rows: pd.DataFrame, count: int, rng: np.random.Generator, used: set) -
     return pd.DataFrame(chosen, columns=rows.columns)
 
 
-def draw(table: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
-    """The sample, with the group each item was drawn from. Only the item, well, date and channel are saved."""
+def draw(table: pd.DataFrame, seed: int = SEED, exclude: pd.DataFrame | None = None, prefix: str = "V") -> pd.DataFrame:
+    """A sample, with the group each item was drawn from. Only the item, well, date and channel are saved.
+
+    Well-days in `exclude` aren't drawn.
+    """
     rng = np.random.default_rng(seed)
     readings = table[table["channel"].isin(REVIEW_CHANNELS)].reset_index(drop=True)
     readings = readings.assign(group=[group_of(c, r) for c, r in zip(readings["channel"], readings["reasons"])])
-    used: set = set()
+    used: set = set() if exclude is None else set(zip(exclude["well"], exclude["date"]))
 
     parts = []
     for group in GROUPS:
@@ -237,7 +249,7 @@ def draw(table: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
 
     sample = pd.concat(parts, ignore_index=True)
     sample = sample.iloc[rng.permutation(len(sample))].reset_index(drop=True)
-    sample.insert(0, "item", [f"V{i + 1:03d}" for i in range(len(sample))])
+    sample.insert(0, "item", [f"{prefix}{i + 1:03d}" for i in range(len(sample))])
     return sample[["item", "well", "date", "channel", "group"]]
 
 
@@ -354,19 +366,24 @@ def score(
 def main(argv: list[str] | None = None) -> None:
     args = sys.argv[1:] if argv is None else argv
     command = args[0] if args else "page"
-    if command == "draw":
-        if SAMPLE_PATH.exists():
-            raise SystemExit(f"{SAMPLE_PATH} exists. The labels refer to it, so it isn't drawn again.")
-        sample = draw(trust.build())
-        SAMPLE_PATH.parent.mkdir(exist_ok=True)
-        sample.drop(columns=["group"]).to_csv(SAMPLE_PATH, index=False, date_format="%Y-%m-%d")
-        print(f"{len(sample)} items written to {SAMPLE_PATH}")
+    if command in ("draw", "draw2"):
+        path = SAMPLE_PATH if command == "draw" else SAMPLE_2_PATH
+        if path.exists():
+            raise SystemExit(f"{path} exists. The labels refer to it, so it isn't drawn again.")
+        if command == "draw":
+            sample = draw(trust.build())
+        else:
+            sample = draw(trust.build(), seed=SEED_2, exclude=read_sample(), prefix="W")
+        path.parent.mkdir(exist_ok=True)
+        sample.drop(columns=["group"]).to_csv(path, index=False, date_format="%Y-%m-%d")
+        print(f"{len(sample)} items written to {path}")
     elif command == "page":
         PAGE_PATH.parent.mkdir(exist_ok=True)
         PAGE_PATH.write_text(page(read_sample(), trust.build()), encoding="utf-8")
         print(f"Page written to {PAGE_PATH}")
-    elif command == "score" and len(args) == 2:
-        print(score(pd.read_csv(args[1])).to_string(index=False))
+    elif command == "score" and len(args) in (2, 3):
+        sample = read_sample(Path(args[2])) if len(args) == 3 else None
+        print(score(pd.read_csv(args[1]), sample=sample).to_string(index=False))
     else:
         raise SystemExit(__doc__)
 

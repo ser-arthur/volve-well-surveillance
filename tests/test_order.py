@@ -13,7 +13,7 @@ def test_r7_downhole_pressure_below_wellhead_pressure_on_two_part_day_outages(ta
 def test_r7_downhole_temperature_below_wellhead_temperature(table):
     out = flagged(table, "dht", "temperature_order")
     assert len(out) == 19
-    others = out[~out["reasons"].str.contains("part_day_outage")]
+    others = out[~out["reasons"].str.contains("part_day_outage|first_day_back")]
     assert keys(others) == [
         ("F-12", "2008-05-20"),
         ("F-12", "2008-05-21"),

@@ -1,0 +1,178 @@
+item,well,date,channel,label,note
+W001,F-14,2009-06-15,dht,data_fault,"Downhole temperature drops 8 C and downhole pressure 14 bar for one day only, while wellhead pressure rises; the neighbouring partial-hours day reads 105.3, so this looks like a partial-day or dropout average."
+W002,F-5,2015-11-05,hours,real_change,"Well restarted after two zero-hour days with 9.24 h and about 195 Sm3/h injected, consistent with a real start-up day before returning to 24 h."
+W003,F-14,2014-07-29,dht,normal,"Value sits within 0.01 C of neighbouring days and the slow downhole temperature trend; only a minor repeated value, no real discrepancy."
+W004,F-14,2008-05-01,wht,normal,"Well is not flowing (0 h, all pressures and temperatures 0) and wellhead temperature has been 0 for months, so 0 is correct."
+W005,F-14,2016-03-06,dht,data_fault,"Exactly 99.6292 for at least four consecutive days (plus two more) while downhole pressure drifts, indicating a held or stuck gauge value."
+W006,F-14,2008-02-28,wht,normal,"Well is shut in with all readings at zero or noise-level, so wellhead temperature 0 is correct."
+W007,F-15 D,2016-09-09,dht,data_fault,"Downhole temperature and pressure are frozen at 90.03433 and 345.907 for 60 days on a well with zero hours and zero wellhead pressure, then blank: a dead or stuck gauge."
+W008,F-5,2012-09-28,wi,cant_tell,"56.8 Sm3 booked with 0.00 hours the day before restart; could be leakage or the very start of injection, but the hours do not match and there is no way to settle it."
+W009,F-12,2011-10-06,whp,normal,Wellhead pressure 38.43 is in line with the previous days at 38.4 to 38.7 on a full 24 h day; the disturbance comes the next day.
+W010,F-11,2016-08-06,dht,normal,"Downhole temperature 104.875 continues smoothly from adjacent days after the earlier step change, with full 24 h flow and consistent pressures."
+W011,F-14,2015-07-16,dp_choke,normal,"Choke pressure drop 1.906 bar matches the smooth trend of neighbouring days on a stable 24 h, choke 100 percent day."
+W012,F-5,2009-09-20,hours,normal,"24 h on stream with about 8200 Sm3 injected, consistent with neighbouring days; shutdown only occurs six days later."
+W013,F-14,2009-04-09,dhp,data_fault,Downhole pressure 156.7 bar with downhole temperature 68.8 C while wellhead pressure is 82 bar and flow is normal; the gauge is dropping out repeatedly in this period and the daily average is corrupted.
+W014,F-4,2012-06-01,wi,normal,4085 Sm3 over 24 h is within the usual day-to-day scatter of this injector (3200 to 5700) and not unusual.
+W015,F-4,2011-06-18,hours,data_fault,"Zero hours on stream but 6263.7 Sm3 injected, and 24 h either side with the same rate; the hours value is wrong."
+W016,F-1 C,2016-03-07,oil,normal,"Well is shut in (0 h, choke closed, oil 0 for weeks), so zero oil is correct."
+W017,F-11,2015-02-12,hours,normal,"24 h on stream with oil and gas rising steadily, consistent with the neighbouring full days."
+W018,F-5,2011-12-04,wi,cant_tell,"45 Sm3 injected with 0.00 hours on an erratic start-stop injector; may be leakage or booking noise, the evidence does not settle it."
+W019,F-14,2015-08-14,dht,data_fault,"Downhole temperature held at exactly 99.44839 for about eleven consecutive days, with pressure and wellhead readings still moving, which indicates a stuck gauge value."
+W020,F-15 D,2016-09-01,dht,data_fault,"Downhole temperature and pressure frozen at 90.03433 and 345.907 for weeks on a shut-in well with zero wellhead pressure, then blank: a stuck gauge."
+W021,F-15 D,2016-08-10,dhp,data_fault,Downhole pressure sits at exactly 345.90677 (and temperature 90.034) for weeks on a shut-in well with zero hours and zero wellhead/annulus pressure; a frozen gauge value.
+W022,F-14,2009-04-16,dhp,data_fault,"126.4 bar with downhole temperature 57.9 C on a 17.5 h day, between 0 readings and ~228 bar; looks like a partial-day average with gauge dropouts, not the true pressure."
+W023,F-15 D,2016-09-13,dhp,data_fault,"Identical 345.90677 bar and 90.034 C for the whole window on a shut-in well, then blank; a stuck gauge value."
+W024,F-12,2008-03-29,water,real_change,"Water of 3.39 on the first full day after restart is about 0.11% of oil, consistent with the following days (0.09-0.11%) and a step up from the 0.63 pre-shutdown level; a genuine water-cut increase."
+W025,F-12,2016-02-04,choke,real_change,"Choke closed to 83% with choke pressure drop up to 2.8 bar and oil down about 13%; F-14 and F-11 were choked back the same day, so a field-wide operational change that recovered next day."
+W026,F-14,2011-04-22,wht,data_fault,"Wellhead temperature is exactly 90.4 for seven days, with pressures and other channels also rounded and repeated (90 before, 246.1/41.3 held); a held, rounded value rather than a live average."
+W027,F-12,2011-10-11,hours,normal,"24 h on stream matches neighbouring full days and a steady 24 h on F-14, with oil about 943 Sm3 and normal pressures; nothing unusual."
+W028,F-15 D,2016-08-04,dhp,data_fault,Downhole pressure frozen at 345.90677 bar for weeks while the well is shut in with zero wellhead and annulus pressure; stuck gauge.
+W029,F-12,2015-01-11,oil,real_change,"Choke opened to 36%, wellhead pressure fell and wellhead temperature rose, and oil rose to 1070 on 24 h; F-14, F-11, F-15 D and F-1 C all rose the same day, so a coherent real rate increase."
+W030,F-14,2011-12-26,water,data_fault,"45 Sm3 of water booked to a well with 0 h on stream, 0 oil and a choke at 0.7%; a shut-in day with no flow cannot produce that water, so a mis-booked volume."
+W031,F-5,2016-09-13,wht,data_fault,"Wellhead temperature of 0.2289 C hovers at an instrument floor for two weeks on a shut-in well alongside near-zero pressures; not a physical platform temperature, so a dead or offset sensor."
+W032,F-15 D,2014-08-22,dhp,data_fault,"Every channel is repeated exactly from 08-21 to 08-24 (248.31793 bar, 104.194 C, 4.145 annulus), and other wells show the same stale repeat; a held value, not live data."
+W033,F-4,2016-08-12,hours,normal,"Injector at 24 h on stream, matching its neighbours, with injection about 5300 Sm3 in line with adjacent days."
+W034,F-14,2014-08-22,dht,data_fault,"Downhole temperature 98.93993 repeats unchanged for 08-21 to 08-24 together with pressure and annulus values on a shut-in well, then resumes normal variation; a stale repeated value."
+W035,F-14,2016-08-11,wht,data_fault,"Wellhead temperature is exactly 0 for over three weeks on a shut-in well that also shows 10.9 bar wellhead pressure; a zero signal from a dead or disconnected sensor, not a real temperature."
+W036,F-14,2012-09-30,wht,real_change,First full day after restart from shut-in: wellhead temperature rising 52 to 81 to 83 C at 24 h and 100% choke is a genuine warm-up and consistent with pressures and rates.
+W037,F-4,2011-11-18,hours,normal,"Injector at 24 h in a steady run of 24 h days with injection about 6380 Sm3, in line with adjacent days."
+W038,F-1 C,2014-08-02,choke,normal,"Choke 48.70% sits in a stable plateau (48.72 to 48.70) after a step on 07-30, with smooth values and no shut-in or gauge anomalies."
+W039,F-12,2009-12-16,choke,normal,Choke 69.94% sits within the neighbouring 68.8-70.6% range on a full 24 h day with consistent pressures and rate.
+W040,F-12,2009-09-02,dhp,data_fault,"140 bar and 52 C on a shut-in day between readings of about 278 bar and 104 C, with F-14 showing the same dropout that day; a partial-day averaged or failed gauge reading."
+W041,F-5,2010-08-20,hours,real_change,"F-5 and F-4 both at 0 h with water injected blank during a multi-day field-wide shutdown from 18 to 28 Aug; zero hours is a true shut-in, not a gauge issue."
+W042,F-12,2016-01-13,water,normal,"Hours 23.33 and a brief choke-back, but water of 1294 sits in line with neighbouring days and scales with the hours on stream."
+W043,F-14,2014-02-19,dht,normal,Downhole temperature of 100.06 is within the smooth 99.9 to 100.1 band of the surrounding days and the well is flowing normally.
+W044,F-1 C,2015-08-29,dhp,data_fault,"Single-day drop in downhole pressure to 281.8 bar and temperature to 95.9 C in the middle of a smooth shut-in buildup (293.8 before, 295.9 after); a one-day reversal like this is a gauge glitch."
+W045,F-14,2008-04-25,wht,normal,"F-14 is not producing and every other channel is zero; wellhead temperature has read 0 for weeks, consistent with no instrument signal on a well that is not on stream."
+W046,F-5,2013-02-18,wi,normal,"F-5 injection shows a repeating weekly pattern between about 4500 and 6000 Sm3; 5385 is an intermediate ramp day with 24 h on stream, and F-4 rose the same day."
+W047,F-1 C,2015-04-09,dp_choke,normal,"Shut-in well (0 h, choke near closed) where wellhead pressure and so the computed drop build smoothly, repeating the earlier cycles; no jump on the day."
+W048,F-14,2008-06-06,wht,normal,"F-14 is shut in and wellhead temperature has been 0 for a long run before and after; this is the no-signal baseline, not a new failure."
+W049,F-15 D,2016-08-26,dhp,data_fault,Downhole pressure is frozen at exactly 345.90677 bar for weeks on a shut-in well while choke drop and choke opening keep changing; this is a stuck gauge value.
+W050,F-15 D,2016-08-30,dht,data_fault,"Downhole temperature is frozen at exactly 90.03433 C for weeks, identical every day, then blank; this is a stuck or dead gauge."
+W051,F-5,2011-03-31,hours,normal,"22.83 h is a minor short interruption of the kind that appears every few days on F-5, and F-4 shows the same hours; injection volume is little changed."
+W052,F-5,2010-11-19,wi,real_change,"F-5 and F-4 injection both dropped to about 4000 to 4400 Sm3 from 12 to 22 Nov, then stepped up to about 8000; 4315 is part of a genuine reduced-rate period."
+W053,F-14,2014-03-09,dht,normal,"Downhole temperature of 99.9588 continues a slow, smooth drift with the well flowing at 24 h, and neighbouring days are near identical."
+W054,F-11,2013-07-08,wht,normal,F-11 is not on stream with all channels zero; wellhead temperature of 0 matches the surrounding zeros and blanks for a well with no signal.
+W055,F-12,2009-02-14,dp_choke,normal,"Choke pressure drop of 57.4 bar moves coherently with wellhead and downhole pressure and choke opening, with 24 h on stream and no discontinuity."
+W056,F-15 D,2014-01-31,oil,data_fault,"Oil booked as 0 while the well shows 19.8 h on stream and a choke opening similar to the next day, which books 356 Sm3; zero volume on a flowing well looks like a booking error."
+W057,F-15 D,2015-11-09,water,real_change,"Water roughly doubled to 235 Sm3 as choke opening and oil rate rose after a disturbance, then settled near 170; the step is accompanied by changes in other channels."
+W058,F-12,2009-02-01,whp,real_change,"Wellhead pressure dip to 84.6 bar coincides with a wider choke (53.2%), lower downhole pressure and higher oil, the same pattern as 29 Jan and 4 Feb; a genuine choke change."
+W059,F-5,2016-02-10,wi,real_change,"Injection steps up from about 4600 to about 5900 Sm3 across 9 to 11 Feb, and 5111 is the intermediate transition day with 24 h on stream."
+W060,F-5,2014-03-05,wi,real_change,"F-5 injection recovers from about 5000 to about 6100 Sm3 on 5 Mar and holds at that level, reflecting a rate change in the well rather than a reading problem."
+W061,F-12,2014-08-23,wht,data_fault,"Identical 21.58876 on four consecutive shut-in days, and F-14, F-11, F-15 D and F-1 C also show identical values on both days; this is a frozen or stuck signal, not a real cooling curve."
+W062,F-1 C,2014-11-24,gas,data_fault,"The well is booked at 15.78 h with choke 26.5%, wellhead pressure 28 bar and wellhead temperature 45 C, yet oil, gas and water are all zero against about 43000 Sm3 gas the day before. The volumes were wrongly booked as zero."
+W063,F-4,2009-04-22,wi,normal,Rate of about 173 Sm3/h at 18.58 h matches the neighbouring days (about 175 Sm3/h). Short hours are common in this erratic start-up period.
+W064,F-5,2010-02-06,wi,normal,24 h on stream and 7681 Sm3 sits in the middle of a steady 7600 to 7750 plateau. F-4 shows a similar rate.
+W065,F-4,2014-03-26,hours,normal,"24 h follows a platform-wide low-hours day on 25 March, when all wells were near 6 to 10 h. A full-day restart on 26 March for all wells is consistent."
+W066,F-14,2012-09-02,dhp,data_fault,"Downhole pressure falls from 295.9 to 123.5 bar and downhole temperature to 41 C while the well stays shut in with wellhead pressure unchanged, then reads 0 the next day. The gauge is failing or reading for part of the day."
+W067,F-12,2010-09-04,dp_choke,normal,"Choke pressure drop declines smoothly from 37.8 to 26.6 bar as the choke opens after the start-up. It is consistent with wellhead pressure, choke opening and rates."
+W068,F-12,2010-10-11,dhp,data_fault,"Downhole pressure drops from 272.8 to 253.9 bar and downhole temperature from 107.4 to 100.4 C while the well is steady at 24 h with unchanged wellhead pressure and rates. Zeros follow for weeks, so the gauge is dying and this day is a partial-day average."
+W069,F-14,2008-06-04,wht,normal,"Every temperature and pressure channel is 0 for months before the July 2008 start-up, with no volumes. The well is not yet reporting and the zero is consistent across the period."
+W070,F-14,2015-08-21,dht,data_fault,"Downhole temperature reads exactly 99.44839 for eleven days while pressure and other channels vary. Earlier days drifted by about 0.005 C per day, so this is a stuck value."
+W071,F-12,2008-07-27,dp_choke,normal,"Choke pressure drop of 61.05 bar sits on a steady plateau (61.0 to 61.4) that matches wellhead pressure, choke opening and stable rates."
+W072,F-5,2010-10-19,hours,real_change,"The injector is short on hours (16.8 h), and water injected scales to about 276 Sm3/h, the same as full-day rates. This is a genuine partial-day curtailment over 18 to 20 October."
+W073,F-12,2009-08-31,dht,real_change,"The well is shut in after tripping on 29 to 30 August, and downhole temperature declines slowly from 106.7 to 104.6 C while pressure builds, which is a plausible shut-in cooling response. The 52 C reading on 2 September is a separate gauge glitch."
+W074,F-14,2009-07-10,dht,normal,Downhole temperature of 105.0518 sits on a smooth steady trend with 24 h on stream and stable pressure and rates.
+W075,F-14,2016-08-09,wht,data_fault,"Wellhead temperature is 0 C on a shut-in offshore well, after it decayed to 6.9 C and then 0 from 22 July. Downhole readings are also 0 and wellhead pressure is frozen near 10.88 bar, so the instruments are out of service."
+W076,F-14,2008-08-18,dht,normal,Downhole temperature of 104.7076 is in line with neighbouring days at 104.70 to 104.72 while the well flows at 24 h. The shut-in begins only on 22 August.
+W077,F-12,2008-10-06,choke,real_change,"A choke opening of 36.3% matches the lower rate (2127 Sm3 oil, 22.33 h), the higher wellhead pressure of 78.9 bar and the higher choke pressure drop. This is an operator choke change, not an instrument error."
+W078,F-4,2013-09-21,hours,real_change,"At 11.67 h, F-5, F-12 and F-11 are also short on hours on the same day, and water injected scales with hours (about 207 Sm3/h). This is a genuine shared partial-day interruption."
+W079,F-4,2011-12-25,wi,normal,"Hours are 0 and water injected is 0.98 Sm3, which is effectively zero. F-5 also nearly stops on the same day (54.8 Sm3), and similar tiny residual values appear on other shut-in days, so this is a shut-in day."
+W080,F-5,2011-08-11,wi,normal,24 h at 5963 Sm3 sits on a steady plateau of about 5950 to 6140 Sm3 across the following days. Nothing unusual.
+W081,F-14,2016-08-21,annulus,normal,"Shut-in well with annulus pressure steady at about 10.58 bar since 11 Aug, matching the days either side within a few hundredths of a bar."
+W082,F-12,2014-08-22,wht,data_fault,"Wellhead temperature is frozen at exactly 21.58876 for four days, with annulus pressure also unchanged and the neighbouring wells showing the same repeated values, so it is a stuck reading."
+W083,F-14,2013-09-21,hours,real_change,"19.8 h is a partial day that fits the unstable week and the cut hours on F-12, F-11, F-5 and F-4 the same day, with oil and gas scaling to the hours."
+W084,F-15 D,2015-05-24,dhp,normal,Downhole pressure of about 202 bar sits inside the 199 to 202 bar range of the month and moves smoothly with the small choke trim and falling annulus pressure.
+W085,F-4,2012-05-23,hours,normal,Injector at 24 h with injected volume in line with its neighbours; the partial day before was the dip and this day is back to normal.
+W086,F-1 C,2016-02-13,dp_choke,normal,"Choke pressure drop is on a smooth decaying recovery curve after the 6 Feb regime change, with wellhead pressure and rates consistent with it."
+W087,F-4,2008-10-31,wi,normal,"24 h with 6756 Sm3 injected is within the 6300 to 7400 range of the nearby days, and F-5 shows a similar recovery from a dip the day before."
+W088,F-15 D,2016-08-03,dhp,data_fault,"Downhole pressure is stuck at exactly 345.90677 for over three weeks on a shut-in well, while the choke pressure drop keeps changing."
+W089,F-12,2008-05-15,dhp,data_fault,"Downhole pressure is frozen at 264.08789 for nine days while rate, choke opening and wellhead pressure all change, then jumps when the gauge resumes."
+W090,F-15 D,2016-09-14,dht,data_fault,"Downhole temperature is the same 90.03433 every day for a month on a shut-in well, so it is a frozen gauge value."
+W091,F-12,2016-09-12,wht,data_fault,Wellhead temperature has read exactly 0 for a month while the well is shut in; zero is not a real temperature and looks like a dead or zeroed sensor.
+W092,F-15 D,2016-09-07,wht,data_fault,"Wellhead temperature has read exactly 0 for weeks on a shut-in well, which is a non-physical dead-sensor value."
+W093,F-11,2016-04-09,water,normal,Water of 2307 Sm3 at 24 h sits on the smooth gradual decline from about 2360 to 2245 Sm3 with steady choke and pressures.
+W094,F-14,2010-02-10,dhp,data_fault,"Downhole pressure of 188.6 bar and temperature of 80.6 C drop sharply on one day while the well is on 24 h with normal choke, rate and wellhead pressure; the neighbours are 247 and 250 bar, so the gauge read for part of the day."
+W095,F-12,2013-06-21,water,real_change,"21.76 h and water of 4370 Sm3 scale correctly with the hours (about 4820 Sm3 per 24 h), and the well shuts in the next day, so this is the start of a real trip."
+W096,F-15 D,2014-06-28,whp,real_change,"Wellhead pressure of 43.9 bar is the tail of recovery from the 26 Jun upset (46.4 then 44.9), with choke, hours and rate back to normal and other wells' wellhead pressure also dropping."
+W097,F-12,2008-06-04,oil,normal,Oil of 5067 Sm3 at 24 h matches the 5040 to 5087 range of the days around it; the zero wellhead pressure that day is a separate gauge issue and does not affect the booked oil.
+W098,F-14,2008-10-29,hours,real_change,"23.33 h is a short real interruption on the same day F-12, F-5 and F-4 also lost hours, with rate and pressures consistent with the choke change."
+W099,F-14,2010-06-02,water,normal,"Water of 2992 Sm3 matches the 62% choke and rate on the recovery from the 31 May choke cut, and fits the surrounding trend."
+W100,F-14,2009-09-02,dhp,data_fault,"Downhole pressure of 132 bar with temperature of 50.8 C on a shut-in day sits between a missing row and a day at 263 bar and 101 C, which is a partial-day or restarting gauge average and not the well's pressure."
+W101,F-11,2016-04-05,choke,normal,Choke has sat at 100% for weeks with steady pressures and rates; a fully open choke is plausible and the well flows 24 h.
+W102,F-14,2012-01-21,gas,real_change,"13.18 h on stream with oil, water and gas all scaled down and choke and pressures disturbed; gas/oil ratio matches neighbouring days, so it is a genuine partial-day interruption."
+W103,F-14,2012-08-13,water,data_fault,"A negative water volume is physically impossible; it sits on a 0.62 h shut-in day and F-12 shows the same negative booking, so this is an allocation artefact."
+W104,F-15 D,2016-09-08,dht,data_fault,"Downhole temperature is the identical 90.03433 every day for over a month while the well is shut in, so the gauge is stuck or frozen."
+W105,F-1 C,2015-06-22,hours,normal,"24 h on stream is consistent with the 24 h either side, steady production and all other wells at 24 h."
+W106,F-4,2011-01-27,hours,normal,24 h with injection of 6382 Sm3 in line with the 6350 to 6410 Sm3 of surrounding full days.
+W107,F-15 D,2016-08-13,dhp,data_fault,"Downhole pressure is frozen at 345.90677 for the whole window while the well is shut in, apart from one odd day; a stuck gauge value."
+W108,F-4,2011-06-17,hours,real_change,"21.83 h with injection volume of 5687 Sm3 scaled proportionally, leading into a shutdown the next days; consistent with a real partial-day stop."
+W109,F-14,2009-04-08,dp_choke,normal,"Choke pressure drop of 48.9 bar fits the run of values before and after, with flow and wellhead pressure consistent on the restart day."
+W110,F-5,2013-08-04,wi,real_change,"Injection is recovering from the shutdown, 3833 the day before and 6377 the day after, so 6041 at 24 h is a ramp-up on the way back to normal rate."
+W111,F-12,2016-07-26,choke,real_change,Choke closing from about 40% to 32% with matching wellhead pressure rise and pressure drop; a real operator choke change.
+W112,F-12,2008-06-30,dht,data_fault,"Downhole temperature drops to 80 C on a fully flowing day then returns to 106 C, with a downhole pressure dip in the wrong direction for the choke change; a gauge glitch, not a well change."
+W113,F-15 D,2015-11-06,whp,real_change,13.65 h on stream in an unstable period with volumes and pressures roughly halved and consistent with the neighbouring disturbed days; a real interruption.
+W114,F-1 C,2015-01-20,whp,real_change,"Fresh value after three days of repeated stuck values; 18.67 h with choke closing and rates halving as the well goes into shut-in, so the value fits the real change."
+W115,F-4,2016-07-31,wi,cant_tell,"Injection is erratic and 24 h with 4923 Sm3 is inconsistent with 12.5 h giving 4589 the day before, so hours or volume may be mis-booked but it could also be a reduced rate."
+W116,F-4,2013-09-02,hours,normal,24 h in a stable stretch of 24 h days with steady injection volumes.
+W117,F-14,2010-01-20,dhp,data_fault,"Downhole pressure and temperature both drop to 194 bar and 87 C for one day with unchanged choke, rates and wellhead pressure, then revert; a transient gauge fault."
+W118,F-4,2008-09-21,hours,real_change,"4.33 h with 697 Sm3 injected is proportional and F-5 also dropped that day, within a period of frequent injection interruptions."
+W119,F-12,2008-09-08,oil,real_change,"5.71 h on stream with 500 Sm3, equal to about 2100 Sm3 per 24 h in line with surrounding rates; the well was cycling on and off."
+W120,F-11,2013-07-28,wht,data_fault,"The well flows for 0.84 h and produces 56 Sm3 but all pressures and temperatures are recorded as zero, which is the logging default rather than a measurement."
+W121,F-15 D,2016-07-18,dht,data_fault,"Identical 90.03433 repeated every day for weeks while the well is shut in, with the other readings frozen too; a stuck gauge value."
+W122,F-14,2011-07-16,wht,normal,"Wellhead temperature of 86 C matches flowing days (60% choke, 11 h) and the cycling pattern of this intermittent well."
+W123,F-15 D,2014-08-23,wht,data_fault,"15.63815 and the pressures and choke are repeated unchanged for four days, then the readings move again; stale frozen values."
+W124,F-12,2008-11-12,whp,normal,"Smooth wellhead pressure on a steady 24 h producer, in line with neighbouring days and the choke."
+W125,F-14,2009-04-04,dhp,data_fault,Downhole pressure and temperature fall to 142 bar and 62 C on a full 24 h producing day with wellhead pressure and rates unchanged; gauge dropout or partial-day reading.
+W126,F-12,2010-03-13,whp,normal,"Wellhead pressure moves sensibly with choke and rates on a 24 h day, continuing a smooth trend."
+W127,F-15 D,2016-08-08,dht,data_fault,Same 90.03433 value held for weeks while the well is shut in; stuck gauge.
+W128,F-15 D,2016-08-15,wht,data_fault,"Wellhead temperature is exactly 0 for months, even though wellhead pressure and downhole readings are present; a dead or unconnected sensor, not a true temperature."
+W129,F-15 D,2015-05-09,wht,normal,Low-wellhead-temperature well with normal scatter around 25 to 28 C and steady production.
+W130,F-12,2011-10-19,oil,normal,"Zero oil on 0 hours on stream with the choke closed and wellhead pressure building; the well is shut in, so zero is correct."
+W131,F-4,2014-10-06,hours,normal,"Injector at 24 h, in line with its normal full-day pattern."
+W132,F-14,2013-12-07,choke,normal,"Choke at about 100% on a 24 h day with consistent pressures and rates, a normal fully open choke."
+W133,F-14,2008-06-29,dhp,data_fault,"Downhole pressure of 0.86 bar with 2 C is a gauge powering up from zero; the real reservoir-level pressure is about 260 bar, as the next days show."
+W134,F-14,2016-07-24,wht,data_fault,"Wellhead temperature has been exactly 0 for weeks while other channels still report; the sensor is dead, not a real temperature."
+W135,F-14,2009-07-09,dht,normal,"Smooth downhole temperature on a steady 24 h producer, matching the neighbouring days."
+W136,F-14,2014-08-24,dp_choke,data_fault,"Choke pressure drop 0.06308 and all other readings are repeated identically for four days, a stale carried-forward value."
+W137,F-12,2016-09-15,wht,data_fault,"Wellhead temperature held at exactly 0 for a long period and then blank; an unavailable sensor, not a true reading."
+W138,F-4,2009-03-31,wi,normal,"A full 24 h day of injection at about 4500 Sm3, consistent with the following days after a restart."
+W139,F-14,2016-07-23,wht,data_fault,Wellhead temperature is a flat 0 since 22 July while other channels continue to report; a dead sensor.
+W140,F-14,2016-08-24,wht,data_fault,Wellhead temperature exactly 0 for weeks while wellhead pressure reads about 10.9 bar; a dead sensor.
+W141,F-14,2016-07-25,wht,normal,"F-14 has been shut in with zero hours and wellhead pressure at zero since 21 July, after the temperature decayed to 0; the zero is consistent with the sustained shut-in state and with F-15 D."
+W142,F-14,2011-01-13,dhp,data_fault,"One-day drop in downhole pressure (227 vs 242 bar) and temperature (99 vs 105.5 C) with 24 h on stream and unchanged choke, wellhead and rates; both recover next day, so a partial-day gauge reading."
+W143,F-14,2008-02-17,wht,normal,"F-14 is not yet producing in February 2008, with all readings at zero and the wellhead temperature at zero for days either side; the zero is the expected state."
+W144,F-12,2008-05-12,dht,data_fault,"Downhole temperature is frozen at exactly 105.91898 from 11 to 19 May while the well changes choke and rate, and the series then collapses to 72 and 39 before resuming; downhole pressure is frozen at the same time, so the gauge is stuck."
+W145,F-12,2015-01-19,whp,data_fault,"Wellhead pressure 70.05688 repeats exactly on 17, 18 and 19 January along with wellhead temperature, annulus pressure and choke pressure drop, while oil and gas still vary; this is a frozen value."
+W146,F-14,2016-03-08,dht,normal,Downhole temperature of 99.62916 sits on a slowly varying plateau around 99.63 C and is consistent with the stable pressure and 24 h flow; it is not an exact copy of the neighbouring values.
+W147,F-14,2008-07-07,annulus,data_fault,"Annulus pressure is exactly 5.09049 for six consecutive days while the well is being restarted and wellhead and downhole pressures swing, then it goes blank or zero; this is a stuck value."
+W148,F-15 D,2016-07-20,wht,normal,"F-15 D has been shut in with zero hours and wellhead pressure at zero since 12 July, and the wellhead temperature has been 0 since then; the zero fits the shut-in state."
+W149,F-4,2011-07-16,wi,normal,"F-4 injects intermittently in July 2011, and 2723 Sm3 over 11.18 h is about 243 Sm3/h, in line with the rate on other partial days (about 270 to 290 Sm3/h)."
+W150,F-14,2011-03-31,dht,data_fault,"One-day dip in downhole pressure (233.7 vs 244.8 bar) and temperature (100.15 vs 104.55 C) with 24 h on stream, and full recovery the next day; a 4 C temperature drop within a day is not physical, so the gauge averaged part of the day."
+W151,F-12,2013-12-31,dp_choke,real_change,"On 31 December hours fell to 22.67 and choke opening to 80%, with wellhead pressure up and oil down; the higher choke pressure drop (6.3 bar) goes with the choke being throttled back and the partial-day interruption."
+W152,F-14,2013-09-29,dht,data_fault,"Downhole temperature 54.76 and pressure 135.6 bar on a full 24 h day, between a day reading 0 and a return to 100 C, with no change in choke, wellhead or rates; this is a gauge recovering after an outage, not well behaviour."
+W153,F-14,2015-09-21,dht,normal,"Downhole temperature 99.409294 matches the steady 99.40 to 99.41 values before it, with 24 h flow and a smooth pressure trend."
+W154,F-11,2015-01-17,hours,data_fault,"Hours on stream is 0 on 17 January while oil, gas and water are booked at normal rates and the pressures and choke are frozen at round values; the zero hours is a booking or recording error."
+W155,F-14,2008-04-03,wht,normal,"F-14 is not yet on stream in April 2008, with zero hours and flow and the wellhead temperature at zero for weeks except for tiny noise values; the zero is the expected state."
+W156,F-5,2012-10-13,hours,real_change,"Hours fall from 24 to 16.5 to 4.8 to 0 as F-5 shuts down, injection of about 200 Sm3/h is in line with the hours, and F-12, F-14 and F-4 also lost hours that day, which points to a platform-wide event."
+W157,F-15 D,2015-01-19,annulus,data_fault,"Annulus pressure 16.90801 repeats exactly on 17, 18 and 19 January along with downhole pressure and temperature, wellhead pressure and temperature and choke drop while rates still vary; this is a frozen block of readings."
+W158,F-5,2012-06-19,wi,normal,Injection of 5470 Sm3 over 24 h is within the usual day-to-day scatter of F-5 (about 3600 to 5800 Sm3) and is close to F-4 on the same day.
+W159,F-15 D,2014-08-24,whp,data_fault,"Wellhead pressure 0.91926 is identical with wellhead temperature, downhole pressure and temperature, annulus pressure and choke drop on 21 to 24 August while the choke and neighbouring days move, so these are repeated stuck values."
+W160,F-14,2008-02-14,wht,normal,"F-14 is not yet on stream in February 2008, with all readings at zero and the wellhead temperature at zero for days either side; the zero is the expected state."
+W161,F-1 C,2014-08-19,gas,real_change,"Well tripped and stayed shut in (0.99 h, choke closing, then 0 h for two weeks); other wells' gas also fell sharply that day, so zero gas matches the shutdown."
+W162,F-11,2016-05-22,dht,normal,"Downhole temperature sits on a smooth, slowly rising trend with neighbouring days within 0.01 degC; well steady at 24 h."
+W163,F-12,2010-02-04,hours,normal,"24 h on stream is consistent with the neighbouring days and with the live flow, pressures and volumes; the choke and pressure wobble is operational, not an hours issue."
+W164,F-4,2009-01-28,hours,real_change,"14.175 h matches the injected volume (about 361 Sm3/h) and F-14 shows exactly the same 14.175 h that day, pointing to a real partial field shutdown."
+W165,F-14,2015-11-26,dht,normal,Downhole temperature follows a smooth trend with only hundredths of a degree change day to day; well steady at 24 h and 100% choke.
+W166,F-14,2011-04-26,wht,data_fault,"Wellhead temperature is frozen at 90.4 for about eight days with rounded values, while the neighbouring period shows normal scatter; a stuck or low-resolution signal."
+W167,F-14,2014-06-27,dhp,data_fault,"Downhole pressure of 147 bar and temperature of 54 degC are not physical for a well at 23.5 h with wellhead pressure normal; both recover next day to 260 bar and 100 degC, so the gauge averages are corrupted by a partial-day or dropout."
+W168,F-14,2008-05-13,wht,normal,"Well has not yet started (0 h, all pressures 0 for weeks), so a wellhead temperature of 0 is the correct state."
+W169,F-14,2016-08-03,wht,normal,"Well has been shut in since late July with zero hours and zero volumes, and wellhead temperature has read 0 for weeks, so 0 is consistent."
+W170,F-1 C,2014-12-05,gas,data_fault,"Well shows 14 h on stream with wellhead temperature up to 58 degC and choke 27%, yet oil, gas and water are all booked 0; comparable partial days elsewhere carry volumes, so the booking looks wrong."
+W171,F-14,2013-04-23,dht,normal,Downhole temperature of 101.059 matches the smooth trend of neighbouring days within a few hundredths of a degree.
+W172,F-12,2011-12-13,oil,data_fault,"Well was flowing for 4.31 h with choke 10% and wellhead temperature 87.5 degC, but oil, gas and water are all 0; similar short days carried volumes, so the allocation looks wrongly booked."
+W173,F-1 C,2015-01-18,dhp,data_fault,"Downhole pressure, temperature, wellhead pressure, temperature, choke and drop are identical to many decimals on 17, 18 and 19 January while volumes change; a frozen gauge or carried-forward values."
+W174,F-12,2011-04-26,whp,normal,"Wellhead pressure of 39.70 is consistent with the preceding rounded 39.7 values and the following days, with no sign of a fault."
+W175,F-15 D,2016-08-18,dht,data_fault,"Downhole temperature is exactly 90.03433 every day for more than two months, regardless of the pressure and well state; a stuck gauge value."
+W176,F-4,2012-08-30,hours,normal,"Injector has been shut in since mid-August with 0 h on both sides, and injection volume is 0, so 0 h is consistent."
+W177,F-4,2016-07-16,wi,real_change,"12.78 h matches the volume (about 364 Sm3/h, as on full days), and the surrounding days show repeated interruptions to injection, so the partial day is real."

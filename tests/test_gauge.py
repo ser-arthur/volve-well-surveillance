@@ -28,15 +28,20 @@ def test_r2_wellhead_temperature_is_never_exactly_zero(table):
     assert out["well"].value_counts().to_dict() == {"F-14": 179, "F-15 D": 68, "F-12": 35, "F-11": 15, "F-1 C": 5}
 
 
-def test_r2_wellhead_pressure_zero_counts_only_on_stream_or_with_a_zero_temperature(table):
+def test_r2_wellhead_pressure_zero_counts_only_on_stream(table):
     out = flagged(table, "whp", "dropout")
-    assert out["well"].value_counts().to_dict() == {"F-14": 125, "F-15 D": 68, "F-12": 36, "F-11": 15, "F-1 C": 5}
+    assert out["well"].value_counts().to_dict() == {"F-11": 2, "F-12": 1, "F-14": 1}
+    assert set(out["context"]) <= {"flowing", "flowing_part"}
     whp = table[table["channel"] == "whp"]
     kept = whp[(whp["value"] == 0) & (whp["reasons"] == "")]
     assert kept.groupby(["well", "context"]).size().to_dict() == {
-        ("F-1 C", "shut_in"): 4,
-        ("F-14", "before_start"): 19,
-        ("F-14", "shut_in"): 5,
+        ("F-1 C", "before_start"): 4,
+        ("F-1 C", "shut_in"): 5,
+        ("F-11", "before_start"): 13,
+        ("F-12", "shut_in"): 35,
+        ("F-14", "before_start"): 139,
+        ("F-14", "shut_in"): 9,
+        ("F-15 D", "shut_in"): 68,
         ("F-5", "shut_in"): 2,
     }
 
@@ -46,8 +51,8 @@ def test_r3_held_values_by_channel(table):
     assert held["channel"].value_counts().to_dict() == {
         "dht": 203,
         "dhp": 94,
-        "annulus": 53,
-        "wht": 51,
+        "annulus": 40,
+        "wht": 49,
         "whp": 41,
         "dp_choke": 34,
     }
@@ -67,17 +72,34 @@ def test_r3_the_choke_is_a_setting_and_is_never_flagged_as_held(table):
 def test_r4_part_day_outages(table):
     for channel in ("dhp", "dht"):
         out = flagged(table, channel, "part_day_outage")
-        assert out["well"].value_counts().to_dict() == {"F-14": 26, "F-12": 3, "F-11": 2, "F-1 C": 2}
+        assert out["well"].value_counts().to_dict() == {"F-14": 22, "F-12": 3, "F-11": 2, "F-1 C": 2}
     during_commissioning = flagged(table, "dhp", "part_day_outage")
     during_commissioning = during_commissioning[during_commissioning["reasons"].str.contains("commissioning")]
-    assert keys(during_commissioning) == [("F-14", "2008-05-20"), ("F-14", "2008-05-22")]
+    assert keys(during_commissioning) == [("F-14", "2008-05-22")]
     known = set(keys(flagged(table, "dhp", "part_day_outage")))
     assert {("F-12", "2010-10-11"), ("F-14", "2012-09-02"), ("F-12", "2009-03-29")} <= known
 
 
-def test_r5_readings_before_first_production(table):
+def test_r4_a_gauge_coming_back_part_way_through_a_day(table):
+    back = flagged(table, "dhp", "first_day_back")
+    assert keys(back) == [
+        ("F-14", "2008-05-20"),
+        ("F-14", "2008-06-29"),
+        ("F-14", "2008-06-30"),
+        ("F-14", "2009-04-07"),
+        ("F-14", "2009-04-16"),
+        ("F-14", "2010-02-23"),
+        ("F-14", "2013-09-29"),
+    ]
+    assert keys(flagged(table, "dht", "first_day_back")) == keys(back)
+    assert (back["trust"] == "suspect").all()
+
+
+def test_r5_readings_before_first_production_keep_a_note_and_stay_valid(table):
     early = flagged(table, "dhp", "commissioning")
     assert early["well"].value_counts().to_dict() == {"F-14": 151, "F-11": 13, "F-1 C": 12, "F-15 D": 4}
+    assert early["trust"].value_counts().to_dict() == {"failed": 148, "valid": 28, "suspect": 4}
+    assert (early.loc[early["reasons"] == "commissioning", "trust"] == "valid").all()
 
 
 def test_r6_cold_readings(table):
@@ -87,20 +109,27 @@ def test_r6_cold_readings(table):
         ("F-12", "2008-05-21"),
         ("F-12", "2008-06-29"),
         ("F-12", "2008-06-30"),
-        ("F-14", "2009-04-07"),
         ("F-14", "2013-09-27"),
         ("F-14", "2014-06-27"),
-        ("F-14", "2016-07-30"),
-        ("F-14", "2016-07-31"),
         ("F-14", "2016-08-01"),
-        ("F-15 D", "2016-07-10"),
-        ("F-15 D", "2016-07-11"),
-        ("F-15 D", "2016-07-12"),
         ("F-15 D", "2016-07-13"),
         ("F-15 D", "2016-08-01"),
         ("F-15 D", "2016-08-02"),
     ]
     assert keys(flagged(table, "dhp", "cold_reading")) == keys(cold)
+
+
+def test_r6_the_2016_kills_are_pumping_and_stay_valid(table):
+    pumped = flagged(table, "dht", "pumped_in")
+    assert keys(pumped) == [
+        ("F-14", "2016-07-30"),
+        ("F-14", "2016-07-31"),
+        ("F-15 D", "2016-07-10"),
+        ("F-15 D", "2016-07-11"),
+        ("F-15 D", "2016-07-12"),
+    ]
+    assert (pumped["trust"] == "valid").all()
+    assert keys(flagged(table, "dhp", "pumped_in")) == keys(pumped)
 
 
 def test_r6_a_restart_day_warming_up_after_a_shut_in_is_not_cold(table):
@@ -110,19 +139,25 @@ def test_r6_a_restart_day_warming_up_after_a_shut_in_is_not_cold(table):
 
 
 def test_the_downhole_gauge_rules_agree_with_the_dashboard(table):
-    """The dashboard's gauge states at commit 5a64715, saved in tests/fixtures, match these rules day for day."""
+    """The dashboard's gauge states at commit 5a64715, saved in tests/fixtures, match these rules day for day.
+
+    The one day these rules add is F-14 on 7 April 2009, a gauge coming back part-way through a shut-in day.
+    """
     fixture = pd.read_csv(__file__.replace("test_gauge.py", "fixtures/dashboard_gauge_states.csv"))
     assert len(fixture) == 2469
     code = {
-        "failed": "failed_gauge",
-        "dropout": "dropout",
-        "frozen": "held_value",
-        "partial_outage": "part_day_outage",
-        "commissioning": "commissioning",
+        "failed": {"failed_gauge"},
+        "dropout": {"dropout"},
+        "frozen": {"held_value"},
+        "partial_outage": {"part_day_outage", "first_day_back"},
+        "commissioning": {"commissioning"},
     }
     dhp = table[table["channel"] == "dhp"].assign(day=lambda t: t["date"].dt.strftime("%Y-%m-%d"))
-    reasons = dhp.set_index(["well", "day"])["reasons"].str.split(",")
-    found = [code[r.state] in reasons.loc[(r.well, r.date)] for r in fixture.itertuples()]
+    reasons = dhp.set_index(["well", "day"])["reasons"].str.split(",").map(set)
+    found = [bool(code[r.state] & reasons.loc[(r.well, r.date)]) for r in fixture.itertuples()]
     assert sum(found) == 2469
-    ours = dhp[dhp["reasons"].str.split(",").map(lambda r: bool(set(r) & set(code.values())))]
-    assert set(zip(ours["well"], ours["day"])) == set(zip(fixture["well"], fixture["date"]))
+    every = set().union(*code.values())
+    ours = dhp[dhp["reasons"].str.split(",").map(lambda r: bool(set(r) & every))]
+    extra = set(zip(ours["well"], ours["day"])) - set(zip(fixture["well"], fixture["date"]))
+    assert set(zip(fixture["well"], fixture["date"])) <= set(zip(ours["well"], ours["day"]))
+    assert extra == {("F-14", "2009-04-07")}

@@ -7,24 +7,34 @@ R1 failed: zero from the day after the last positive pressure reading to the end
 of the record, for at least FAILED_MIN_DAYS days.
 R2 dropout: a zero that can't be a reading. Downhole pressure and temperature
 are never zero in a well. Wellhead temperature is never exactly 0 °C. Wellhead
-pressure can fall to zero when a shut-in well is bled down, so a zero counts
-only while the well is on stream or when the wellhead temperature is zero too.
+pressure can fall to zero when a shut-in well is bled down, or before a well
+starts, so a zero counts only while the well is on stream.
 R3 held value: the same value, to HELD_DECIMALS places, on at least
 HELD_MIN_REPEATS consecutive days after the first. A working instrument's daily
 average always moves. The first day of the run is kept. The choke is a setting
-and holds legitimately, so it is left out.
+and holds legitimately, so it is left out, and so are readings within
+HELD_FLOOR of zero, where noise rounds to a repeat.
 R4 part-day outage: pressure and temperature both sit at the same fraction of
 the previous day's reading, or the next day's. That is the signature of a gauge
 that stopped or came back part-way through the day while the missing hours
 counted as zero. A well's own response never moves both by the same fraction:
-shutting in raises the pressure while the temperature falls.
+shutting in raises the pressure while the temperature falls. R4 also flags a
+gauge's first days back after reading zero, for as long as pressure and
+temperature both sit below RETURN_MAX_RATIO of the next day's: the gauge came
+on part-way through a day, and the temperature is still warming, so the two
+fractions differ.
 R5 commissioning: gauge readings before the well's first day of production.
-Gauges come on part-way through days while a well is brought into service.
+They are real readings of a well not yet started, so R5 only adds a note and
+leaves them valid.
 R6 cold reading: on a working gauge, a temperature more than COLD_MARGIN below
 what is usual for the well in the same state. Shut in, the reference is the
-well's median shut-in temperature, which catches the cold fluid pumped in to
-kill a well. Flowing, it is the median of the well's previous
-FLOWING_WINDOW of flowing readings, so a slow change over years isn't flagged.
+well's median shut-in temperature. Flowing, it is the median of the well's
+previous FLOWING_WINDOW of flowing readings, so a slow change over years isn't
+flagged. A cold shut-in reading within PUMP_DAYS of a day the wellhead
+pressure rose by PUMP_RISE or more, with the downhole pressure no lower than
+before that rise, is fluid being pumped into the well, as in a bullhead kill.
+It is a real reading of a well event, so R6 only adds a note and leaves it
+valid.
 """
 
 from __future__ import annotations
@@ -38,6 +48,10 @@ FAILED_MIN_DAYS = 30
 HELD_DECIMALS = 3
 HELD_MIN_REPEATS = 2
 HELD_CHANNELS = ["dhp", "dht", "whp", "wht", "annulus", "dp_choke"]
+HELD_FLOOR = 0.01
+RETURN_MAX_RATIO = 0.9
+PUMP_RISE = 10.0
+PUMP_DAYS = 2
 OUTAGE_MAX_RATIO = 0.97
 OUTAGE_RATIO_MATCH = 0.01
 COLD_MARGIN = 5.0
@@ -71,7 +85,7 @@ def failed_tail(days: pd.DataFrame) -> pd.Series:
 def held(days: pd.DataFrame, channel: str) -> pd.Series:
     def run(rows: pd.DataFrame) -> pd.Series:
         v = rows[channel]
-        repeat = (v > 0) & (v.round(HELD_DECIMALS) == v.shift(1).round(HELD_DECIMALS))
+        repeat = (v >= HELD_FLOOR) & (v.round(HELD_DECIMALS) == v.shift(1).round(HELD_DECIMALS))
         repeats_in_run = repeat.groupby((~repeat).cumsum()).transform("sum")
         return repeat & (repeats_in_run >= HELD_MIN_REPEATS)
 
@@ -97,6 +111,22 @@ def part_day_outage(days: pd.DataFrame) -> pd.Series:
         return against(p.shift(1), t.shift(1)) | against(p.shift(-1), t.shift(-1))
 
     return _per_well(days, same_fraction)
+
+
+def first_day_back(days: pd.DataFrame) -> pd.Series:
+    """A gauge's first days back after reading zero, while both readings are still well below the next day's."""
+
+    def back(rows: pd.DataFrame) -> pd.Series:
+        p, t = rows["dhp"], rows["dht"]
+        off = (p == 0) & (t == 0)
+        low = (p > 0) & (t > 0) & (p < RETURN_MAX_RATIO * p.shift(-1)) & (t < RETURN_MAX_RATIO * t.shift(-1))
+        out = pd.Series(False, index=rows.index)
+        for i in range(1, len(rows)):
+            if low.iloc[i] and (off.iloc[i - 1] or out.iloc[i - 1]):
+                out.iloc[i] = True
+        return out
+
+    return _per_well(days, back)
 
 
 def commissioning(days: pd.DataFrame) -> pd.Series:
@@ -138,10 +168,33 @@ def cold(days: pd.DataFrame, working: pd.Series) -> pd.Series:
     return (shut | full | part) & (days["dht"] < reference - COLD_MARGIN)
 
 
+def pumped(days: pd.DataFrame) -> pd.Series:
+    """Shut-in days within PUMP_DAYS of a pumping day, with the downhole pressure no lower than before it.
+
+    A pumping day is a shut-in day whose wellhead pressure rose by PUMP_RISE or
+    more from the day before.
+    """
+
+    def episode(rows: pd.DataFrame) -> pd.Series:
+        shut = rows["hours_state"] == "zero"
+        rise = shut & (rows["whp"] - rows["whp"].shift(1) >= PUMP_RISE)
+        before = rows["dhp"].shift(1)
+        out = pd.Series(False, index=rows.index)
+        for i in range(len(rows)):
+            if not rise.iloc[i]:
+                continue
+            for k in range(i, min(i + PUMP_DAYS + 1, len(rows))):
+                if shut.iloc[k] and rows["dhp"].iloc[k] >= before.iloc[i]:
+                    out.iloc[k] = True
+        return out
+
+    return _per_well(days, episode)
+
+
 def wellhead_dropout(days: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     on_stream = days["context"].isin([FLOWING, FLOWING_PART])
     wht_zero = days["wht"] == 0
-    whp_zero = (days["whp"] == 0) & (on_stream | wht_zero)
+    whp_zero = (days["whp"] == 0) & on_stream
     return whp_zero, wht_zero
 
 
@@ -152,14 +205,18 @@ def masks(days: pd.DataFrame) -> dict[str, pd.Series]:
     found = {
         "failed_gauge": failed,
         "dropout": zero & ~failed,
-        "part_day_outage": part_day_outage(days),
+        "part_day_outage": part_day_outage(days) | first_day_back(days),
+        "first_day_back": first_day_back(days),
         "commissioning": commissioning(days),
     }
     held_by_channel = {c: held(days, c) for c in HELD_CHANNELS}
     found["held"] = held_by_channel["dhp"] | held_by_channel["dht"]
     working = ~(found["failed_gauge"] | found["dropout"] | found["part_day_outage"])
     working &= ~(found["commissioning"] | found["held"])
-    found["cold_reading"] = cold(days, working)
+    is_cold = cold(days, working)
+    pumping = pumped(days)
+    found["pumped_in"] = is_cold & pumping
+    found["cold_reading"] = is_cold & ~pumping
     found["working"] = working & ~found["cold_reading"]
     found.update({f"held_{c}": mask for c, mask in held_by_channel.items()})
     return found
@@ -168,9 +225,11 @@ def masks(days: pd.DataFrame) -> dict[str, pd.Series]:
 def findings(days: pd.DataFrame) -> pd.DataFrame:
     found = masks(days)
     whp_zero, wht_zero = wellhead_dropout(days)
-    frames = [
+    part_day = found["part_day_outage"] & ~found["first_day_back"]
+    frames = [finding_rows(days, part_day, GAUGE, "part_day_outage")]
+    frames += [
         finding_rows(days, found[reason], GAUGE, reason)
-        for reason in ("failed_gauge", "dropout", "part_day_outage", "commissioning", "cold_reading")
+        for reason in ("failed_gauge", "dropout", "first_day_back", "commissioning", "cold_reading", "pumped_in")
     ]
     frames += [
         finding_rows(days, whp_zero, "whp", "dropout"),

@@ -17,12 +17,27 @@ def test_every_label_and_reason_is_known(table):
     assert set(table["trust"]) <= set(trust.TRUST)
     codes = {c for r in table["reasons"] if r for c in r.split(",")}
     assert codes == set(REASONS) - {"choke_range", "hours_range", "level_shift"}
-    assert len(codes) == 15
+    assert len(codes) == 17
 
 
-def test_every_reading_with_a_value_and_a_reason_is_not_valid(table):
+def test_every_reading_with_a_value_and_a_reason_other_than_a_note_is_not_valid(table):
     with_value = table[table["value"].notna() & ~table["trust"].isin([trust.MISSING, trust.NOT_FITTED])]
-    assert ((with_value["reasons"] != "") == (with_value["trust"] != trust.VALID)).all()
+    notes = {code for code, reason in REASONS.items() if reason.trust == trust.VALID}
+    assert notes == {"commissioning", "pumped_in"}
+    flags = with_value["reasons"].map(lambda r: bool(set(filter(None, r.split(","))) - notes))
+    assert (flags == (with_value["trust"] != trust.VALID)).all()
+
+
+def test_a_measured_channel_at_zero_for_a_whole_role_is_not_fitted(table):
+    injectors = table[(table["channel"] == "dp_choke") & (table["role"] == "injector")]
+    assert (injectors["trust"] == trust.NOT_FITTED).all()
+    assert injectors["value"].notna().sum() == 6185
+    assert (injectors["value"].dropna() == 0).all()
+    f1c = table[(table["channel"] == "annulus") & (table["well"] == "F-1 C")]
+    assert (f1c["trust"] == trust.NOT_FITTED).all()
+    assert f1c["value"].notna().sum() == 17
+    producers = table[(table["channel"] == "dp_choke") & (table["role"] == "producer")]
+    assert (producers["trust"] != trust.NOT_FITTED).all()
 
 
 def test_a_reading_takes_its_most_serious_reason(table):
@@ -61,15 +76,15 @@ def test_r8_the_tubing_pressure_drop_is_valid_only_with_both_inputs_usable(table
         index=["well", "date"], columns="channel", values="trust", aggfunc="first"
     )
     valid = wide[wide["dp_tubing"] == trust.VALID]
-    assert len(valid) == 6489
+    assert len(valid) == 6526
     assert (valid["dhp"] == trust.VALID).all()
     assert (valid["whp"] == trust.VALID).all()
-    assert (wide["dp_tubing"] == trust.FROM_FAILED_INPUT).sum() == 2491
+    assert (wide["dp_tubing"] == trust.FROM_FAILED_INPUT).sum() == 2454
 
 
 def test_r8_oil_rate_on_days_with_hours_and_no_volume(table):
     out = table[(table["channel"] == "oil_rate") & (table["trust"] == trust.FROM_FAILED_INPUT)]
-    assert out["well"].value_counts().to_dict() == {"F-1 C": 8, "F-15 D": 2, "F-12": 1, "F-14": 1}
+    assert out["well"].value_counts().to_dict() == {"F-1 C": 3, "F-15 D": 2, "F-12": 1}
 
 
 def test_ratios_are_left_blank_under_100_sm3_of_liquid(table, days):
