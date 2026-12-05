@@ -95,9 +95,9 @@ def test_the_records_findings():
     evidence = records.read_records()
     assert len(evidence) == 30
     assert evidence["finding"].value_counts().to_dict() == {"confirms": 29, "contradicts": 1}
-    assert evidence.loc[evidence["finding"] == "contradicts", "id"].tolist() == ["E19"]
+    assert evidence.loc[evidence["finding"] == "contradicts", "id"].tolist() == ["C19"]
     used = evidence[evidence["used_in_rule"] == "yes"]
-    assert used["id"].tolist() == ["E09", "E22", "E23", "E24", "E25", "E26", "E27"]
+    assert used["id"].tolist() == ["C09", "C22", "C23", "C24", "C25", "C26", "C27"]
     assert used.groupby("rule").size().to_dict() == {"R1": 1, "R2": 5, "R3": 1}
 
 
@@ -105,5 +105,5 @@ def test_the_flat_pressure_check_is_confirmed_beyond_the_case_that_prompted_it()
     evidence = records.read_records()
     flat = evidence[evidence["reasons"].str.contains("flat_value")]
     independent = flat[flat["used_in_rule"] == "no"]
-    assert independent["id"].tolist() == ["E04", "E28", "E29", "E30"]
+    assert independent["id"].tolist() == ["C04", "C28", "C29", "C30"]
     assert (independent["finding"] == "confirms").all()

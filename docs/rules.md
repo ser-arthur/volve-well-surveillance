@@ -1,34 +1,132 @@
 # Rule register
 
-Each rule, what it checks, what it finds in the Volve file, and the test that holds it. Counts are well-days. Every count was first found by a separate route from the raw sheet before it went into a test.
+Each rule, what it checks, what it finds in the Volve file, the reason codes it gives and the tests that hold it. Counts are well-days for one channel, which is the same as readings, unless stated otherwise. Every count was first worked out a second way, with separate code reading the raw spreadsheet, before it went into a test. Test names ending in `*` stand for every test in that file whose name starts that way.
 
-| Code | Rule | Channels | Trust | What it finds | Tests |
-|---|---|---|---|---|---|
-| R1 | Failed gauge: zero from the day after the last positive pressure reading to the end of the record, for 30 days or more. Also an isolated burst: 7 days or fewer of readings, with 30 days or more without a reading on each side | Downhole pressure and temperature; the burst check covers every channel R3 checks | failed; a burst is suspect | 2,142 days: F-12 2,095 from 12 October 2010, F-14 47 from 2 August 2016. One burst: F-14's downhole gauge from 20 to 22 May 2008, a month before the gauge was installed | `test_gauge.py`: `test_r1_*` |
-| R2 | Dropout: a zero that can't be a reading. Downhole readings are never zero; wellhead temperature is never within 0.01 of 0 °C; a zero wellhead pressure counts while the well is on stream, or when the wellhead temperature that day is zero, within 0.01 of zero, or blank, since then the wellhead instruments weren't reporting | Downhole pair, wellhead pressure and temperature | failed | Downhole 170 days, 22 in service (F-14 19, F-11 2, F-1 C 1) and 148 during commissioning. Wellhead temperature 321: 302 zero and 19 under 0.01 °C, all F-14 before it had a tree. Wellhead pressure 270: 4 on days the well was on stream (F-11 2, F-12 1, F-14 1) and 266 with a silent wellhead temperature. The drilling reports show no live reading on 258 of those 266: no tree yet, the tree lifted, or the well's data not yet begun while the crew read 28 to 80 bar. The 9 other zero pressures have a working wellhead temperature and are kept. | `test_r2_*` |
-| R3 | Held value: the same value, to 0.001, on two or more days running after the first. The choke is a setting and is left out, and so are readings within 0.01 of zero, where noise rounds to a repeat. Also a flat pressure: within 0.05 bar for 14 days or more, which no live well shows | Downhole pair, wellhead pair, annulus, choke pressure drop; the flat check, pressures only | suspect | Downhole temperature 203, downhole pressure 94 (64 of them F-15 D at 345.91 bar after its kill in July 2016), wellhead temperature 49, wellhead pressure 41, annulus 40, choke pressure drop 34. Flat pressures 208, all after the wells were plugged in 2016: F-15 D downhole 66, F-14 wellhead 47 and annulus 38, F-12 annulus 29, F-5 wellhead 14 and annulus 14. 125 of them weren't flagged otherwise. A 10-day window or a 0.1 bar band would reach producing wells before they were plugged. | `test_r3_*` |
-| R4 | Part-day outage: pressure and temperature both at the same fraction of the day before or after. Also a gauge's first days back after reading zero, while both readings sit below 90% of the next day's: it came on part-way through a day, and the temperature is still warming | Downhole pair | suspect | 36 days. Same fraction, 29: F-14 22, F-12 3, F-11 2, F-1 C 2. First days back, 7, all F-14: 20 May, 29 and 30 June 2008, 7 and 16 April 2009, 23 February 2010 and 29 September 2013. | `test_r4_*` |
-| R5 | Commissioning: gauge readings before the well first produced. They are real readings of a well not yet started, so R5 adds a note and leaves them valid | Downhole pair | note, stays valid | 180 days: F-14 151, F-11 13, F-1 C 12, F-15 D 4. Of the 180 downhole pressures, 148 are dropouts (failed), 4 also carry R4, and 28 are valid. | `test_r5_*` |
-| R6 | Cold reading: more than 5 °C colder than usual for the well in the same state. Shut in, against its median shut-in temperature; flowing all day, against its previous 30 days of full flowing days; part of a day, against the colder of the two. A cold shut-in reading within 2 days of the wellhead pressure rising by 10 bar or more, with the downhole pressure no lower than before the rise, is fluid pumped into the well, as in a bullhead kill: a note, and the reading stays valid | Downhole pair | suspect; pumping is a note | Cold, 10 days. Flowing or part flowing, 6: F-12 on 20 and 21 May and 29 and 30 June 2008, F-14 on 27 September 2013 and 27 June 2014. Shut in, 4: F-14 on 1 August 2016, the gauge's last part-day, and F-15 D on 13 July and 1 and 2 August 2016, where its readings froze. Pumping, 5: F-15 D on 10 to 12 July 2016 and F-14 on 30 and 31 July 2016. | `test_r6_*` |
-| R7 | Physical order: downhole pressure above wellhead pressure, downhole temperature above wellhead temperature, choke 0 to 100%, at most 24 hours on stream (25 on the autumn clock change) | Flagged on the downhole channel, the choke or the hours | suspect | Pressure 2 days, both part-day outages. Temperature 19 days: 15 R4 days, F-12 on 20 and 21 May 2008, and F-14 on 27 September 2013 and 27 June 2014. Every one of the 21 also carries R4 or R6, so R7 never flags a reading on its own in this file. No choke or hours out of range; a test with made-up rows checks both. | `test_order.py`, `test_review.py`: `test_r7_never_flags_a_reading_on_its_own` |
-| R8 | From a failed input: a calculated value whose input on the same day failed, is suspect or is missing | Tubing pressure drop, oil rate, water cut, gas-oil ratio | from_failed_input | Tubing pressure drop 2,460, including all 2,095 of F-12's after its gauge failed, which equal the wellhead pressure. Oil rate 6. Water cut 3, the days R10 flags. | `test_trust.py`: `test_r8_*` |
-| R9 | Volumes against hours. A volume on a day with zero hours on stream: under a tenth of the well's usual full day, the volume is flagged as a trace; larger, the hours are flagged, since the well flowed. Hours on stream with no volume: the volumes are flagged only when the wellhead warmed to at least half its usual flowing temperature, showing the well flowed. A negative volume flags itself | Hours, volumes | suspect | Volume with zero hours 34 days: the hours flagged on 2 (F-11's 1,027 Sm³ of oil on 17 January 2015 and F-4's 6,264 Sm³ injected on 18 June 2011), a trace flagged on 32 (water injected on F-4 17 and F-5 13; gas and water on F-12 and F-14 on 26 December 2011). Hours with no volume, 6 of the 12 producer days; the injectors have no wellhead readings, so the check stays silent on their 4. Negative water 4. | `test_volumes.py` |
-| R10 | Volume against instruments: a producer's oil, water or gas rate more than five times the median of the 15 days around it, or under a fifth of it, by at least 300 Sm³ of oil or water or 45,000 Sm³ of gas, on a day of 12 hours or more when the choke, wellhead pressure and wellhead temperature all sat near their own medians | Oil, gas, water | suspect | 3 days, all F-12 water: 8,020 Sm³ on each of 24 and 25 May 2008, against 8 to 30 Sm³ on the days around, and 683 Sm³ on 22 November 2008, the day after 734 Sm³ on a part day, against 7 to 172 Sm³ on the other days of that fortnight | `test_rules_r10_r13.py`: `test_r10_*` |
-| R11 | Field-wide hold: three or more wells repeat every working pressure and temperature from the day before, to 0.001. The data system held its values, and the day was never recorded | Downhole pair, wellhead pair | suspect | 5 days: 22 to 24 August 2014 and 18 and 19 January 2015, on F-1 C, F-11, F-14 and F-15 D, and on F-12's wellhead pair. 90 readings. Separate faults on three wells in 2016 don't count as a hold. | `test_r11_*` |
-| R12 | Allocated gas: a producer's gas-oil ratio equals another producer's on the same day, to within 0.01%, so its gas was booked with one field-wide ratio | Gas, gas-oil ratio | allocated | 6,192 well-days on 2,083 dates from July 2008 to August 2016, none in 2012: F-12 2,014, F-14 1,771, F-11 1,089, F-15 D 762, F-1 C 427, F-5 129. On 15 June 2015 all five producers share one ratio. | `test_r12_*` |
-| R13 | Level shift after an outage: downhole minus wellhead pressure moves by more than 5 bar between up to 7 full flowing days either side of a gauge outage, while the choke stays within 2 points and the oil rate within 10%. Days whose choke or rate departs from their side's median are left out first, and each side needs 3 days left | Downhole pressure | suspect | None in this file. A planted 8 bar step on F-14 in November 2008 is caught on all 7 days after it. Shut-in days aren't compared: work from surface can move a shut-in well's wellhead pressure by tens of bar. | `test_r13_*` |
+## The rules
 
-The downhole rules R1 to R5 agree day for day with the dashboard's gauge states at commit `5a64715` of `volve-field-data-analysis`: all 2,469 of its findings, plus one more, F-14 on 7 April 2009, a gauge coming back part-way through a shut-in day (`test_the_downhole_gauge_rules_agree_with_the_dashboard`). R5 still finds the same days as the dashboard; here it leaves them valid.
+### R1 Failed gauge
 
-A measured channel that reads exactly zero on every day of a well's role is labelled not fitted, like a gauge the well doesn't have: no working instrument reads exactly zero for years. That covers the injectors' choke pressure drop, zero on all 6,185 days F-4 and F-5 report it as injectors, while F-5's reads normally once it produces, and F-1 C's annulus pressure, zero on all 17 days it reports it (`test_a_measured_channel_at_zero_for_a_whole_role_is_not_fitted`).
+- **Checks:** a downhole gauge that reads zero from the day after its last positive pressure reading to the end of the record, for 30 days or more. Also an isolated burst: 7 days or fewer of readings, with 30 days or more without a reading on each side.
+- **Channels:** downhole pressure and temperature. The burst check covers every channel R3 checks.
+- **Trust and reason codes:** failed, `failed_gauge`. A burst is suspect, `isolated_burst`.
+- **Finds:** 2,142 days: F-12 2,095 from 12 October 2010, and F-14 47 from 2 August 2016. One burst: F-14's downhole gauge from 20 to 22 May 2008, a month before the gauge was installed.
+- **Tests:** `tests/test_gauge.py`, `test_r1_*`.
 
-R14 was a candidate for allocation updates: a step in water cut at the turn of a month while the choke and wellhead pressure held steady, the mark of a monthly allocation factor changing. None of the 190 month boundaries in the file shows one. The largest, on F-15 D on 1 October 2014, follows a restart on 29 and 30 September. R14 was dropped.
+### R2 Dropout
+
+- **Checks:** a zero that can't be a reading. A downhole reading of zero can't be real, and nor can a wellhead temperature within 0.01 of 0 °C. A zero wellhead pressure counts while the well is on stream, or when the wellhead temperature that day is zero, within 0.01 of zero, or blank, since then the wellhead instruments weren't reporting.
+- **Channels:** downhole pressure and temperature, wellhead pressure and temperature.
+- **Trust and reason code:** failed, `dropout`.
+- **Finds:** downhole, 170 days: 22 in service (F-14 19, F-11 2, F-1 C 1) and 148 during commissioning. Wellhead temperature, 321: 302 at zero, and 19 under 0.01 °C, those 19 all on F-14 before it had a tree. Wellhead pressure, 270: 4 on days the well was on stream (F-11 2, F-12 1, F-14 1), and 266 of the 275 zero pressures on days off stream, where the wellhead temperature was silent too. The drilling reports show no live reading on 258 of those 266: no tree yet, the tree lifted, or the file's wellhead readings not yet begun while the crew read 28 to 80 bar at the wellhead. The other 9 zero pressures off stream have a working wellhead temperature, and R2 leaves them valid.
+- **Tests:** `tests/test_gauge.py`, `test_r2_*`.
+
+### R3 Held value
+
+- **Checks:** the same value, to 0.001, on two or more days running after the first. The first day of the run is the gauge's last real reading and stays valid. The choke is a setting and is left out, and so are readings within 0.01 of zero, where noise rounds to a repeat. Also a flat pressure: within 0.05 bar for 14 days or more, which no live well in this file shows.
+- **Channels:** downhole pressure and temperature, wellhead pressure and temperature, annulus pressure and choke pressure drop. The flat check covers the pressures only.
+- **Trust and reason codes:** suspect, `held_value` and `flat_value`.
+- **Finds:** held values: downhole temperature 203, downhole pressure 94 (64 of them F-15 D at 345.91 bar after its kill in July 2016), wellhead temperature 49, wellhead pressure 41, annulus 40 and choke pressure drop 34. Flat pressures, 208, all after the wells were plugged in 2016: F-15 D downhole 66, F-14 wellhead 47 and annulus 38, F-12 annulus 29, and F-5 wellhead 14 and annulus 14. 125 of the 208 aren't flagged otherwise. A 10-day window or a 0.1 bar band would reach producing wells before they were plugged.
+- **Tests:** `tests/test_gauge.py`, `test_r3_*`.
+
+### R4 Part-day outage
+
+- **Checks:** downhole pressure and temperature both at the same fraction of the day before's or the day after's values. Also a gauge's first days back after reading zero, while both readings sit below 90% of the next day's: it came on part-way through a day, and the temperature is still warming.
+- **Channels:** downhole pressure and temperature.
+- **Trust and reason codes:** suspect, `part_day_outage` and `first_day_back`.
+- **Finds:** 36 days. Same fraction, 29: F-14 22, F-12 3, F-11 2, F-1 C 2. First days back, 7, all F-14: 20 May, 29 and 30 June 2008, 7 and 16 April 2009, 23 February 2010 and 29 September 2013.
+- **Tests:** `tests/test_gauge.py`, `test_r4_*`.
+
+### R5 Commissioning
+
+- **Checks:** gauge readings from before the well first produced. They are real readings of a well not yet started, so R5 adds a note and leaves them valid.
+- **Channels:** downhole pressure and temperature.
+- **Trust and reason code:** a note, `commissioning`. The reading stays valid unless another rule flags it.
+- **Finds:** 180 days: F-14 151, F-11 13, F-1 C 12, F-15 D 4. Of the 180 downhole pressures, 148 are dropouts (failed), 5 are suspect, from R4 or R1's isolated burst, and 27 are valid.
+- **Tests:** `tests/test_gauge.py`, `test_r5_*`.
+
+### R6 Cold reading
+
+- **Checks:** a downhole gauge more than 5 °C colder than usual for the well in the same state. Shut in, against its median shut-in temperature; flowing all day, against its previous 30 full flowing days; part of a day, against the colder of the two. A cold shut-in reading within 2 days of the wellhead pressure rising by 10 bar or more, with the downhole pressure no lower than before the rise, is fluid pumped into the well, as in a bullhead kill: it gets a note, and the reading stays valid.
+- **Channels:** downhole pressure and temperature.
+- **Trust and reason codes:** suspect, `cold_reading`. Pumping is a note, `pumped_in`.
+- **Finds:** cold, 10 days. Flowing or part flowing, 6: F-12 on 20 and 21 May and 29 and 30 June 2008, and F-14 on 27 September 2013 and 27 June 2014. Shut in, 4: F-14 on 1 August 2016, the gauge's last part-day, and F-15 D on 13 July and 1 and 2 August 2016, where its readings froze. Pumping, 5: F-15 D on 10 to 12 July 2016 and F-14 on 30 and 31 July 2016.
+- **Tests:** `tests/test_gauge.py`, `test_r6_*`.
+
+### R7 Physical order
+
+- **Checks:** flags a reading that breaks an order physics requires: downhole pressure below wellhead pressure, downhole temperature below wellhead temperature, a choke outside 0 to 100%, or more than 24 hours on stream (25 on the autumn clock change).
+- **Channels:** flagged on the downhole channel, the choke or the hours.
+- **Trust and reason codes:** suspect, `pressure_order`, `temperature_order`, `choke_range` and `hours_range`.
+- **Finds:** pressure, 2 days, both part-day outages. Temperature, 19 days: 15 R4 days, F-12 on 20 and 21 May 2008, and F-14 on 27 September 2013 and 27 June 2014. Every one of the 21 also carries R4 or R6, so R7 never flags a reading on its own in this file. No choke or hours out of range; a test with made-up rows checks both.
+- **Tests:** `tests/test_order.py`, and `test_r7_never_flags_a_reading_on_its_own` in `tests/test_review.py`.
+
+### R8 From a failed input
+
+- **Checks:** a calculated value whose input on the same day failed, is suspect or is missing.
+- **Channels:** tubing pressure drop, oil rate, water cut and gas-oil ratio.
+- **Trust and reason code:** from_failed_input, `from_failed_input`.
+- **Finds:** tubing pressure drop 2,460, including all 2,095 of F-12's after its gauge failed, which show the wellhead pressure. Oil rate 6. Water cut 3, the days R10 flags.
+- **Tests:** `tests/test_trust.py`, `test_r8_*`.
+
+### R9 Volumes and hours
+
+- **Checks:** a volume on a day with zero hours on stream: under a tenth of the well's usual full day, the volume is flagged as a trace; larger, the hours are flagged, since the well flowed. Hours on stream with no volume: the volumes are flagged only when the wellhead warmed to at least half its usual flowing temperature, showing the well flowed. A negative volume flags itself.
+- **Channels:** hours on stream and the volumes.
+- **Trust and reason codes:** suspect, `volume_without_hours`, `hours_without_volume` and `negative_volume`.
+- **Finds:** a volume with zero hours, 34 days. The hours are flagged on 2: F-11's 1,027 Sm³ of oil on 17 January 2015 and F-4's 6,264 Sm³ injected on 18 June 2011. A trace is flagged on 32: water injected on F-4 (17) and F-5 (13), and gas and water on F-12 and F-14 on 26 December 2011. Hours with no volume: the volumes are flagged on 6 of the 12 producer days; the injectors have no wellhead readings, so the check stays silent on their 4. Negative water, 4.
+- **Tests:** `tests/test_volumes.py`.
+
+### R10 Volume against instruments
+
+- **Checks:** a producer's oil, water or gas rate more than five times the median of the 15 days around it, or under a fifth of it, by at least 300 Sm³ of oil or water or 45,000 Sm³ of gas, on a day of 12 hours or more when the choke, wellhead pressure and wellhead temperature all sat near their own medians.
+- **Channels:** oil, gas and water.
+- **Trust and reason code:** suspect, `volume_against_instruments`.
+- **Finds:** 3 days, all F-12 water: 8,020 Sm³ on each of 24 and 25 May 2008, against 8 to 30 Sm³ on the days around, and 683 Sm³ on 22 November 2008, the day after 734 Sm³ on a part day, against 7 to 172 Sm³ on the other days of that fortnight.
+- **Tests:** `tests/test_rules_r10_r13.py`, `test_r10_*`.
+
+### R11 Field-wide hold
+
+- **Checks:** three or more wells repeat every working pressure and temperature from the day before, to 0.001. The data system held its values, and the day was never recorded.
+- **Channels:** downhole pressure and temperature, wellhead pressure and temperature.
+- **Trust and reason code:** suspect, `field_hold`.
+- **Finds:** 5 days, 90 readings: 22 to 24 August 2014 and 18 and 19 January 2015, on F-1 C, F-11, F-14 and F-15 D, and on F-12's wellhead pair. On 6 and 7 August and 2 September 2016, three wells repeat readings on the same day, each for its own reason: F-15 D's frozen gauge, F-14's wellhead pressure after its tree was lifted, and a single held temperature on F-11 in August and on F-5 in September, while their other readings moved. Those days don't count as a hold.
+- **Tests:** `tests/test_rules_r10_r13.py`, `test_r11_*`.
+
+### R12 Allocated gas
+
+- **Checks:** a producer's gas-oil ratio equals another producer's on the same day, to within 0.01%, so its gas was booked with one field-wide ratio.
+- **Channels:** gas and gas-oil ratio.
+- **Trust and reason code:** allocated, `allocated_gas`.
+- **Finds:** 6,192 well-days on 2,083 dates from July 2008 to August 2016, none in 2012: F-12 2,014, F-14 1,771, F-11 1,089, F-15 D 762, F-1 C 427, F-5 129. On 15 June 2015 all five producers share one ratio. That makes 12,363 allocated readings: the gas on all 6,192 days and the gas-oil ratio on 6,171, since the ratio is left blank on days with under 100 Sm³ of liquid.
+- **Tests:** `tests/test_rules_r10_r13.py`, `test_r12_*`.
+
+### R13 Level shift
+
+- **Checks:** after a gauge outage, downhole minus wellhead pressure moves by more than 5 bar between up to 7 full flowing days either side of it, while the choke stays within 2 points and the oil rate within 10%. Days whose choke or rate departs from their side's median are left out first, and each side needs 3 days left.
+- **Channels:** downhole pressure.
+- **Trust and reason code:** suspect, `level_shift`.
+- **Finds:** none in this file. A planted 8 bar step on F-14 in November 2008 is caught on all 7 days after it. Shut-in days aren't compared: work from surface can move a shut-in well's wellhead pressure by tens of bar.
+- **Tests:** `tests/test_rules_r10_r13.py`, `test_r13_*`.
+
+The optional events layer adds four more reason codes, E1 to E4, described in [The events layer](#the-events-layer).
+
+### Agreement with the dashboard
+
+The downhole rules R1 to R5 find every one of the 2,469 gauge-state days of the [production dashboard](https://github.com/ser-arthur/volve-field-data-analysis) built earlier on the same data, at its commit [`5a64715`](https://github.com/ser-arthur/volve-field-data-analysis/commit/5a64715), and one more: F-14 on 7 April 2009, a gauge coming back part-way through a shut-in day (`test_the_downhole_gauge_rules_agree_with_the_dashboard` in `tests/test_gauge.py`). R5 still finds the same days as the dashboard; here it leaves them valid.
+
+### Not fitted
+
+A measured channel that reads exactly zero on every day of a well's role is labelled not fitted, like a gauge the well doesn't have: no working instrument reads exactly zero for years. That covers the injectors' choke pressure drop, zero on all 6,185 days F-4 and F-5 report it as injectors, while F-5's reads normally once it produces, and F-1 C's annulus pressure, zero on all 17 days it reports it (`test_a_measured_channel_at_zero_for_a_whole_role_is_not_fitted` in `tests/test_trust.py`).
+
+### R14, dropped
+
+R14 was a candidate for allocation updates: a step in water cut at the turn of a month while the choke and wellhead pressure held steady, the mark of a monthly allocation factor changing. None of the 190 month boundaries across the wells' records shows one. The largest, on F-15 D on 1 October 2014, follows a restart on 29 and 30 September. R14 was dropped.
 
 ## Planted faults
 
-`python -m surveillance.faults` plants faults of one kind at a time in clean stretches of the real data, runs the whole pipeline on the copy, and counts what the rules catch. A clean stretch is 30 days or more of a producer flowing all day with every reading the rules look at usable: 1,490 days in 34 stretches. Plants sit at least 45 days apart on a well and 12 days from the ends of their stretch. Each kind runs three rounds of up to 40 plants, with seed 2026.
+`python -m surveillance.faults` plants faults of one kind at a time in clean stretches of a copy of the real data, runs all the rules on the copy, and counts what they catch. A clean stretch is 30 days or more of a producer flowing all day with every reading the rules look at usable: 1,490 days in 34 stretches. Plants sit at least 45 days apart on a well and 12 days from the ends of their stretch. Each kind runs three times, with up to 40 plants a run, from seed 2026.
 
-A plant counts as caught when at least one reading it should get flagged ends up flagged. A false flag is a reading in a clean stretch that the plant didn't change, usable before and flagged after. The intervals are Wilson 95% intervals.
+A plant counts as caught when at least one reading it should get flagged ends up flagged. A clean reading checked is one in a clean stretch, on a channel the rules check, usable before the plants and untouched by them, counted over all three runs of the kind. A false flag is a clean reading checked that ends up flagged. The intervals are Wilson 95% intervals.
 
 | Fault planted | Rule meant to catch it | Caught | 95% interval | Caught by that rule | False flags | Clean readings checked |
 |---|---|---|---|---|---|---|
@@ -40,29 +138,29 @@ A plant counts as caught when at least one reading it should get flagged ends up
 | A producing day booked with zero hours | R9 | 97 of 97 | 96.2 to 100% | 97 | 0 | 40,133 |
 | Every producer repeats the day before's readings for 1 or 2 days | R11 | 9 of 9 | 70.1 to 100% | 9 | 1 | 40,050 |
 
-The bench was run again after the changes made in answer to the first review round, and gave identical results, plant for plant.
+The planted-fault test was run again after each later change to the rules, and gave identical results, plant for plant.
 
 What the numbers mean:
 
 - The two part-day plants caught by another rule were caught by R6. Both fell on days F-11's rate changed, where R4's comparison with the days either side doesn't hold.
 - The six false flags on held values and field-wide holds are one effect. On each, the reading the plant copied was already within 0.001 of the day before it, so once the plant repeated it, R3 counted that reading as the start of the run. That is how R3 is defined. A real gauge that drifted by less than 0.001 and then stuck would be flagged the same way.
 - R13 misses 26 shifts, all where production changed: the choke moved more than 2 points between the two sides on 13, the oil rate moved more than 10% on 8, and on 5 one side had fewer than 3 steady days. With production changing, a step in downhole minus wellhead pressure can be real, so R13 leaves it alone.
-- R10 only acts on a rate five times the usual or more. Of the 44 spikes that took the day's water past five times what the well produced that day, R10 caught 37. The other 53 stayed under that line. By the water already flowing: under 500 Sm³ a day, 31 of 38 caught; 500 to 2,000, 6 of 11; over 2,000, none of 48.
-- The first full run found 7 false flags from R13 after a part-day plant on F-11 on 30 March 2015. The days before it included a three-day choke-back, and medians over the 7 days hid it. R13 now leaves out days whose choke or rate departs from their side's median. That removed the 7 false flags and cost 3 caught shifts, from 73 to 70.
+- R10 only acts on a rate more than five times the median of the days around it. On a clean stretch that median is close to the day's own water, so the line falls at about five times the water the well produced that day. Of the 44 spikes that took the day's water past it, R10 caught 37. The other 53 stayed under that line. By the water already flowing: under 500 Sm³ a day, 31 of 38 caught; 500 to 2,000, 6 of 11; over 2,000, none of 48.
+- The first full run found 7 false flags from R13 after a part-day plant on F-11 on 30 March 2015. The days before it included three days with the choke partly closed, and medians over the 7 days hid them. R13 now leaves out days whose choke or rate departs from their side's median. That removed the 7 false flags and cost 3 caught shifts, from 73 to 70.
 
 ## Blind review
 
 ### Round 1
 
-`python -m surveillance.review` drew a sample of 200 readings to be judged from the raw data alone. 120 carry a flag from a rule that rests on judgement: R3 37, R2 on the wellhead 23, R4 15, R6 12, R9 12, R5 10, R11 8 and R10 3. R7 and R13 have no readings of their own to draw. 80 carry no flag: 50 on days the well changed and 30 on other days. Rules whose findings follow from the data with certainty aren't sampled: R1, R2 on the downhole gauge, R8 and R12. Each item is a different well-day, drawn with seed 2026, and the sample is fixed in `review/sample.csv`.
+`python -m surveillance.review draw` drew a sample of 200 readings to be judged from the raw data alone. 120 carry a flag from a rule that rests on judgement: R3 37, R2 on the wellhead 23, R4 15, R6 12, R9 12, R5 10, R11 8 and R10 3. R7 and R13 have no readings of their own to draw. 80 carry no flag: 50 on days the well changed and 30 on other days. Rules whose findings follow from the data with certainty aren't sampled: R1, R2 on the downhole gauge, R8 and R12. Each item is a different well-day, drawn with seed 2026, and the sample is fixed in `review/sample.csv`.
 
-Two AI agents labelled every item, each on a different large language model and each briefed as a petroleum engineer with [review/reviewer_brief.md](../review/reviewer_brief.md), which says nothing about the rules. `python -m surveillance.agent_review` writes their batches and collects their answers. Their labels and notes are in `review/labels_agent_a.csv` and `review/labels_agent_b.csv`, and [how-it-works.md](how-it-works.md#blind-review) sets out the method, what the review found and the changes it points to.
+Two AI agents labelled every item, each on a different large language model and each briefed as a petroleum engineer with [review/reviewer_brief.md](../review/reviewer_brief.md), which says nothing about the rules. `python -m surveillance.agent_review` writes their batch files and collects their answers. It doesn't run the agents: they are given the batch files, and their replies are saved for it to collect. Their labels and notes are in `review/labels_agent_a.csv` and `review/labels_agent_b.csv`, and [how-it-works.md](how-it-works.md#blind-review) sets out the method, what the review found and the changes it points to.
 
 The agents gave the same label to 158 of the 200 items (Cohen's kappa 0.68), and agreed on data fault or not for 167 of the 184 items both decided (kappa 0.81).
 
-The share of each rule's decided items that an agent called a data fault, with its 95% interval:
+The share of each rule's decided items, those not marked can't tell, that an agent called a data fault, with its 95% interval. The consensus column counts only the items both agents labelled the same way.
 
-| Rule | Items | Agent A | Agent B | Both agree |
+| Rule | Items | Agent A | Agent B | Consensus |
 |---|---|---|---|---|
 | R11 Field-wide hold | 8 | 100% (68 to 100) | 100% (68 to 100) | 100% (68 to 100) |
 | R10 Volume against instruments | 3 | 100% (44 to 100) | 100% (44 to 100) | 100% (44 to 100) |
@@ -72,17 +170,18 @@ The share of each rule's decided items that an agent called a data fault, with i
 | R2 Dropout, at the wellhead | 23 | 73% (52 to 87) | 25% (11 to 47) | 50% (24 to 76) |
 | R9 Volumes and hours | 12 | 30% (11 to 60) | 30% (11 to 60) | 43% (16 to 75) |
 | R5 Commissioning | 10 | 10% (2 to 40) | 14% (3 to 51) | 17% (3 to 56) |
-| No flag: share judged sound | 80 | 95% (88 to 98) | 100% (95 to 100) | 100% (95 to 100) |
 
-The scores are for the rules as they stood when the sample was drawn, at commit `fdc5b6d`; scoring `review/labels_agent_a.csv` with the rules at that commit reproduces a column. The changes that followed are set out in [how-it-works.md](how-it-works.md#changes-made-after-round-1).
+Of the 80 readings with no flag, the share judged sound: Agent A 95% (88 to 98), Agent B 100% (95 to 100), consensus 100% (95 to 100).
+
+The scores are for the rules as they stood when the sample was drawn, at commit [`fdc5b6d`](https://github.com/ser-arthur/volve-well-surveillance/commit/fdc5b6d); scoring `review/labels_agent_a.csv` with the rules at that commit reproduces a column. The changes that followed are set out in [how-it-works.md](how-it-works.md#changes-made-after-round-1).
 
 ### Round 2
 
-`python -m surveillance.review draw2` drew a second sample after the changes, with the rules at commit `87c77e2` and seed 2027, from well-days the first sample doesn't use: 177 items, 97 flagged (R3 37, R2 on the wellhead 23, R4 15, R9 12, R11 8 and R6 2) and 80 not (50 on days the well changed and 30 on other days). R10's 3 flags, and all but 2 of R6's 10 cold days, were in the first sample. The same brief and the same two agents labelled every item. The sample is in `review/sample_round2.csv`, the labels in `review/labels_agent_a_round2.csv` and `review/labels_agent_b_round2.csv`.
+`python -m surveillance.review draw2` drew a second sample after the changes, with the rules at commit [`87c77e2`](https://github.com/ser-arthur/volve-well-surveillance/commit/87c77e2) and seed 2027, from well-days the first sample doesn't use: 177 items, 97 flagged (R3 37, R2 on the wellhead 23, R4 15, R9 12, R11 8 and R6 2) and 80 not (50 on days the well changed and 30 on other days). R10's 3 flags, and all but 2 of R6's 10 cold days, were in the first sample. The same brief and the same two agents labelled every item. The sample is in `review/sample_round2.csv`, the labels in `review/labels_agent_a_round2.csv` and `review/labels_agent_b_round2.csv`.
 
 The agents gave the same label to 146 of the 177 items (Cohen's kappa 0.74), and agreed on data fault or not for 158 of the 174 items both decided (kappa 0.81).
 
-| Rule | Items | Agent A | Agent B | Both agree |
+| Rule | Items | Agent A | Agent B | Consensus |
 |---|---|---|---|---|
 | R11 Field-wide hold | 8 | 100% (68 to 100) | 100% (68 to 100) | 100% (68 to 100) |
 | R4 Part-day outage | 15 | 100% (80 to 100) | 100% (80 to 100) | 100% (80 to 100) |
@@ -90,50 +189,53 @@ The agents gave the same label to 146 of the 177 items (Cohen's kappa 0.74), and
 | R2 Dropout, at the wellhead | 23 | 100% (86 to 100) | 43% (26 to 63) | 100% (72 to 100) |
 | R9 Volumes and hours | 12 | 80% (49 to 94) | 80% (49 to 94) | 89% (57 to 98) |
 | R3 Held value | 37 | 59% (44 to 74) | 68% (52 to 80) | 65% (48 to 79) |
-| No flag: share judged sound | 80 | 100% (95 to 100) | 100% (95 to 100) | 100% (95 to 100) |
 
-`python -m surveillance.review score review/labels_agent_a_round2.csv review/sample_round2.csv` reproduces a column. R2 changed after round 2, and none of the 177 items changes group under the new rule, so the command still reproduces them.
+Of the 80 readings with no flag, the share judged sound: 100% (95 to 100) for Agent A, Agent B and the consensus.
+
+`python -m surveillance.review score review/labels_agent_a_round2.csv review/sample_round2.csv` reproduces a column. The rules changed twice after round 2, first R2 at the wellhead and then R3's flat check and R1's isolated burst. None of the 177 items changes group, so the command still reproduces them.
 
 ## The crew's records
 
-Equinor's daily drilling reports for the seven wells are in `data/drilling_reports/`, unchanged: the 466 that fall inside the wells' records in the production file, one per wellbore and day. Each covers one local day from midnight, and its file is named for the day after. `surveillance/records.py` reads them; `python -m surveillance.records` counts them by the day's context. The reports file the work on F-11 under F-11 B, the wellbore drilled from its slot in 2013.
+Equinor's daily drilling reports for the seven wells are in `data/drilling_reports/`, unchanged: the 466 that fall inside the wells' records in the production file, one per well and day. Each covers one local day from midnight, and its file is named for the day after. `surveillance/records.py` reads them; `python -m surveillance.records` counts them by the day's context. The reports file the work on F-11 under F-11 B, the name of the hole redrilled from the same position on the platform in 2013.
 
 **Context.** `review/report_days.csv` holds the 191 report days on which the file has the well on stream or shut in. The 68 on stream were each read, and the crew's account fits. The 123 shut in were screened for words of flow or injection (`records.FLOW_WORDS`); the 14 that have them were read in full, and one disagrees: F-1 C on 4 December 2014. `tests/test_records.py` holds the counts.
 
-**Readings.** `review/well_records.csv` holds 30 readings checked against what the crew wrote, with the report, the time of the entry and the words quoted. The test checks each quote against the report and each label against the rules as they stand. 7 are marked as having shaped a rule: 5 for R2's change after the records, one each for R3's flat check and R1's isolated burst. They were read before those changes, so they are no longer independent evidence for them.
+**Readings.** `review/well_records.csv` holds 30 readings checked against what the crew wrote, with the report, the time of the entry and the words quoted. The test checks each quote against the report and each label against the rules as they stand. 7 are marked as having shaped a rule: 5 for R2's change after the records, one each for R3's flat check and R1's isolated burst. They were read before those changes, so they are no longer independent evidence for them. The ids start with C, for crew, to keep them apart from the events layer's reason codes E1 to E4.
 
 | Id | Well, day and reading | Value | Label now | The crew's record | Finding |
 |---|---|---|---|---|---|
-| E01 | F-15 D, 10 July 2016, downhole temperature | 45.8 | valid (pumped_in) | 00:30, `15_9_F_15_D_2016_07_11.xml`: "Continued pumping sea water. Pressure 60-80 bar, 1300l/min." | Confirms. Seawater bullheaded from 00:30 to 17:30, 1,370 m³ in all, then cement down the tubing: the cold reading is the well's. |
-| E02 | F-15 D, 11 July 2016, downhole pressure | 338.7 | valid (pumped_in) | 13:15, `15_9_F_15_D_2016_07_12.xml`: "Checked pressure on DHPG to confirm DHSV is closed." | Confirms. Waiting on cement and testing the plug to 320 bar, with the crew reading the gauge. |
-| E03 | F-15 D, 12 July 2016, downhole temperature | 89.6 | valid (pumped_in) | 07:00, `15_9_F_15_D_2016_07_13.xml`: "Cut control lines in multibowl." | Confirms. The gauge worked until its cable was cut that morning. From the next day the data system held its last value, so this day's average probably includes some of it. |
-| E04 | F-15 D, 14 July 2016, downhole pressure | 345.9 | suspect (flat_value, held_value) | 07:00, `15_9_F_15_D_2016_07_13.xml`: "Cut control lines in multibowl." | Confirms. With its cable cut on 12 July, the gauge sent nothing; the value is held by the data system. |
-| E05 | F-14, 30 July 2016, downhole temperature | 90.8 | valid (pumped_in) | 19:30, `15_9_F_14_2016_07_31.xml`: "bullheaded remaining 6,2m3 of wash pill followed by 208 m3 SW." | Confirms. Seawater bullheaded from 19:30 to 22:45, then cement. |
-| E06 | F-14, 31 July 2016, downhole pressure | 334.7 | valid (pumped_in) | 12:15, `15_9_F_14_2016_08_01.xml`: "pressure tested cement plug to 300bar / 10min." | Confirms. Waiting on cement and testing the plug, with the crew reading the gauge. |
-| E07 | F-14, 1 August 2016, downhole pressure | 140.1 | suspect (cold_reading) | 00:00, `15_9_F_14_2016_08_02.xml`: "Read 274 bar on DHPG" | Confirms. The gauge read 274 bar at midnight and its cable was cut from 11:00: the day's 140.1 bar is a part-day average with zeros. R6 flags it as cold; the cause is the part day. |
-| E08 | F-14, 2 August 2016, downhole pressure | 0.0 | failed (failed_gauge) | 11:00, `15_9_F_14_2016_08_02.xml`: "Cut control lines in multibowl." | Confirms. No gauge reading after the cable was cut. |
-| E09 | F-14, 21 May 2008, downhole pressure | 240.0 | suspect (isolated_burst, commissioning) | 06:00, `15_9_F_14_2008_05_22.xml`: "RIH with 12 1/4" drilling BHA" | Confirms. F-14 was still being drilled; its gauge went in on 22 June. R1 now flags these three days as an isolated burst. This case prompted that check, so it isn't independent evidence for it. |
-| E10 | F-14, 22 June 2008, downhole pressure | 0.0 | failed (dropout, commissioning) | 19:15, `15_9_F_14_2008_06_23.xml`: "Terminated DHPG cable according to WD procedure." | Confirms. The gauge was being run in on the completion: a zero is no reading. |
-| E11 | F-14, 29 June 2008, downhole pressure | 0.857 | suspect (first_day_back, commissioning) | 09:15, `15_9_F_14_2008_06_30.xml`: "Hooked up DHPG to wellhead junction box." | Confirms. The gauge's connection was finished that morning, after a failed test overnight: the day's average covers only part of the day. |
-| E12 | F-14, 7 July 2008, downhole pressure | 255.4 | valid (commissioning) | 10:00, `15_9_F_14_2008_07_08.xml`: "255 bar on DHPG" | Confirms. A real reading before first production. |
-| E13 | F-14, 9 July 2008, downhole pressure | 266.4 | valid (commissioning) | 02:00, `15_9_F_14_2008_07_10.xml`: "267 bar on DHPG" | Confirms. A real reading before first production. |
-| E14 | F-12, 16 March 2009, downhole pressure | 290.4 | valid | 11:45, `15_9_F_12_2009_03_17.xml`: "checked readings against DHPG. Read 290.1 bar." | Confirms. A steady flowing day: the crew's reading and the daily average agree. |
-| E15 | F-14, 12 September 2010, downhole pressure | 291.9 | valid | 23:30, `15_9_F_14_2010_09_13.xml`: "DHPG 292,5 bar" | Confirms. Shut in: the crew's reading and the daily average agree. |
-| E16 | F-14, 12 September 2010, downhole temperature | 103.2 | valid | 23:30, `15_9_F_14_2010_09_13.xml`: "DHTG 102,3 deg C" | Confirms. Shut in: the crew's reading and the daily average agree. |
-| E17 | F-1 C, 5 December 2014, oil | 0.0 | suspect (hours_without_volume) | 00:00, `15_9_F_1_C_2014_12_06.xml`: "Flowed well to stabilize pressure and rate." | Confirms. The well flowed until 13:50, so the hours are right and the missing volume is the fault. |
-| E18 | F-1 C, 5 December 2014, hours on stream | 14.0 | valid | 00:00, `15_9_F_1_C_2014_12_06.xml`: "Flowed well to stabilize pressure and rate." | Confirms. The well flowed until 13:50, so the hours are right and the missing volume is the fault. |
-| E19 | F-1 C, 4 December 2014, hours on stream | 0.0 | valid | 20:40, `15_9_F_1_C_2014_12_05.xml`: "Production opened up well for flowing." | Contradicts. The well flowed from 20:40, after perforating; the file books no hours. |
-| E20 | F-12, 10 January 2015, water | 245.2 | valid | 15:20, `15_9_F_12_2014_11_27.xml`: "Installed BHA #3 (4 5/8" Perforating gun) into lubricator." | Confirms. A plug and a new zone in November 2014: water fell from about 4,850 to 380 m³ a day after the restart, a real change that no rule flags. |
-| E21 | F-5, 20 April 2016, hours on stream | 5.8 | valid | 07:30, `15_9_F_5_2016_04_20.xml`: "Perforated well interval 3501-3510 m." | Confirms. Converted to a producer: a plug and two new intervals, then first flow on 20 April. |
-| E22 | F-14, 21 May 2008, wellhead pressure | 0.0 | failed (dropout) | 06:00, `15_9_F_14_2008_05_22.xml`: "RIH with 12 1/4" drilling BHA" | Confirms. Still being drilled, with no tree: a zero wellhead pressure is no reading. Shaped R2's change. |
-| E23 | F-11, 17 July 2013, wellhead pressure | 0.0 | failed (dropout) | 11:00, `15_9_F_11_B_2013_07_18.xml`: "WHP: 51 bar" | Confirms. The crew read 51 bar at the wellhead while the file has zero: the well's data hadn't begun. Shaped R2's change. |
-| E24 | F-1 C, 10 April 2014, wellhead pressure | 0.0 | failed (dropout) | 01:00, `15_9_F_1_C_2014_04_11.xml`: "WHP stabilized at 33,5 bar." | Confirms. The crew read 28 to 33.5 bar at the wellhead while the file has zero: the well's data hadn't begun. Shaped R2's change. |
-| E25 | F-15 D, 20 July 2016, wellhead pressure | 0.0 | failed (dropout) | 03:45, `15_9_F_15_D_2016_07_13.xml`: "Lifted XT to moonpool" | Confirms. The tree was lifted on 12 July: no wellhead reading after it. Shaped R2's change. |
-| E26 | F-12, 15 August 2016, wellhead pressure | 0.0 | failed (dropout) | 12:00, `15_9_F_12_2016_08_16.xml`: "Observed pressure inside tree increased to 55 Bar." | Confirms. The tree held 55 bar while the file has zero. Shaped R2's change. |
-| E27 | F-14, 10 August 2016, wellhead pressure | 10.9 | suspect (flat_value) | 06:30, `15_9_F_14_2016_08_02.xml`: "Lifted XT from XT-deck to moonpool." | Confirms. The tree was lifted on 1 August, yet the file reads 10.87 to 10.88 bar to 17 September. R3 now flags a pressure that stays within 0.05 bar for two weeks. This case prompted that check, so it isn't independent evidence for it. |
-| E28 | F-14, 25 August 2016, annulus pressure | 10.6 | suspect (flat_value) | 11:15, `15_9_F_14_2016_08_04.xml`: "Released and pulled TH, 25 ton overpull." | Confirms. The tubing hanger and tubing were pulled on 3 August and the casing after: there was no closed annulus left, yet the file reads 10.57 to 10.58 bar from 11 August. |
-| E29 | F-12, 25 August 2016, annulus pressure | 20.0 | suspect (flat_value) | 04:30, `15_9_F_12_2016_08_19.xml`: "Pull tubing hanger free" | Confirms. The tubing hanger was pulled on 18 August, opening the annulus to the rig, yet the file reads 19.94 to 19.96 bar from 20 August. |
-| E30 | F-5, 12 September 2016, wellhead pressure | 0.085 | suspect (flat_value) | 03:30, `15_9_F_5_2016_09_01.xml`: "Lifted XT into moonpool and landed on skid." | Confirms. The tree was lifted on 31 August, yet the file reads 0.07 to 0.09 bar at the wellhead from 4 September. |
+| C01 | F-15 D, 10 July 2016, downhole temperature | 45.8 | valid (pumped_in) | 00:30, `15_9_F_15_D_2016_07_11.xml`: "Continued pumping sea water. Pressure 60-80 bar, 1300l/min." | Confirms. Seawater bullheaded from 00:30 to 17:30, 1,370 m³ in all, then cement down the tubing: the cold reading is the well's. |
+| C02 | F-15 D, 11 July 2016, downhole pressure | 338.7 | valid (pumped_in) | 13:15, `15_9_F_15_D_2016_07_12.xml`: "Checked pressure on DHPG to confirm DHSV is closed." | Confirms. Waiting on cement and testing the plug to 320 bar, with the crew reading the gauge. |
+| C03 | F-15 D, 12 July 2016, downhole temperature | 89.6 | valid (pumped_in) | 07:00, `15_9_F_15_D_2016_07_13.xml`: "Cut control lines in multibowl." | Confirms. The gauge worked until its cable was cut that morning. From the next day the data system held its last value, so this day's average probably includes some of it. |
+| C04 | F-15 D, 14 July 2016, downhole pressure | 345.9 | suspect (flat_value, held_value) | 07:00, `15_9_F_15_D_2016_07_13.xml`: "Cut control lines in multibowl." | Confirms. With its cable cut on 12 July, the gauge sent nothing; the value is held by the data system. |
+| C05 | F-14, 30 July 2016, downhole temperature | 90.8 | valid (pumped_in) | 19:30, `15_9_F_14_2016_07_31.xml`: "bullheaded remaining 6,2m3 of wash pill followed by 208 m3 SW." | Confirms. Seawater bullheaded from 19:30 to 22:45, then cement. |
+| C06 | F-14, 31 July 2016, downhole pressure | 334.7 | valid (pumped_in) | 12:15, `15_9_F_14_2016_08_01.xml`: "pressure tested cement plug to 300bar / 10min." | Confirms. Waiting on cement and testing the plug, with the crew reading the gauge. |
+| C07 | F-14, 1 August 2016, downhole pressure | 140.1 | suspect (cold_reading) | 00:00, `15_9_F_14_2016_08_02.xml`: "Read 274 bar on DHPG" | Confirms. The gauge read 274 bar at midnight and its cable was cut from 11:00: the day's 140.1 bar is a part-day average with zeros. R6 flags it as cold; the cause is the part day. |
+| C08 | F-14, 2 August 2016, downhole pressure | 0.0 | failed (failed_gauge) | 11:00, `15_9_F_14_2016_08_02.xml`: "Cut control lines in multibowl." | Confirms. No gauge reading after the cable was cut. |
+| C09 | F-14, 21 May 2008, downhole pressure | 240.0 | suspect (isolated_burst, commissioning) | 06:00, `15_9_F_14_2008_05_22.xml`: "RIH with 12 1/4" drilling BHA" | Confirms. F-14 was still being drilled; its gauge went in on 22 June. R1 now flags these three days as an isolated burst. This case prompted that check, so it isn't independent evidence for it. |
+| C10 | F-14, 22 June 2008, downhole pressure | 0.0 | failed (dropout, commissioning) | 19:15, `15_9_F_14_2008_06_23.xml`: "Terminated DHPG cable according to WD procedure." | Confirms. The gauge was being run in on the completion: a zero is no reading. |
+| C11 | F-14, 29 June 2008, downhole pressure | 0.857 | suspect (first_day_back, commissioning) | 09:15, `15_9_F_14_2008_06_30.xml`: "Hooked up DHPG to wellhead junction box." | Confirms. The gauge's connection was finished that morning, after a failed test overnight: the day's average covers only part of the day. |
+| C12 | F-14, 7 July 2008, downhole pressure | 255.4 | valid (commissioning) | 10:00, `15_9_F_14_2008_07_08.xml`: "255 bar on DHPG" | Confirms. A real reading before first production. |
+| C13 | F-14, 9 July 2008, downhole pressure | 266.4 | valid (commissioning) | 02:00, `15_9_F_14_2008_07_10.xml`: "267 bar on DHPG" | Confirms. A real reading before first production. |
+| C14 | F-12, 16 March 2009, downhole pressure | 290.4 | valid | 11:45, `15_9_F_12_2009_03_17.xml`: "checked readings against DHPG. Read 290.1 bar." | Confirms. A steady flowing day: the crew's reading and the daily average agree. |
+| C15 | F-14, 12 September 2010, downhole pressure | 291.9 | valid | 23:30, `15_9_F_14_2010_09_13.xml`: "DHPG 292,5 bar" | Confirms. Shut in: the crew's reading and the daily average agree. |
+| C16 | F-14, 12 September 2010, downhole temperature | 103.2 | valid | 23:30, `15_9_F_14_2010_09_13.xml`: "DHTG 102,3 deg C" | Confirms. Shut in: the crew's reading and the daily average agree. |
+| C17 | F-1 C, 5 December 2014, oil | 0.0 | suspect (hours_without_volume) | 00:00, `15_9_F_1_C_2014_12_06.xml`: "Flowed well to stabilize pressure and rate." | Confirms. The well flowed until 13:50, so the hours are right and the missing volume is the fault. |
+| C18 | F-1 C, 5 December 2014, hours on stream | 14.0 | valid | 00:00, `15_9_F_1_C_2014_12_06.xml`: "Flowed well to stabilize pressure and rate." | Confirms. The well flowed until 13:50, so the hours are right and the missing volume is the fault. |
+| C19 | F-1 C, 4 December 2014, hours on stream | 0.0 | valid | 20:40, `15_9_F_1_C_2014_12_05.xml`: "Production opened up well for flowing." | Contradicts. The well flowed from 20:40, after perforating; the file books no hours. |
+| C20 | F-12, 10 January 2015, water | 245.2 | valid | 15:20, `15_9_F_12_2014_11_27.xml`: "Installed BHA #3 (4 5/8" Perforating gun) into lubricator." | Confirms. A plug and a new zone in November 2014: water fell from about 4,850 to 380 Sm³ a day after the restart, a real change that no rule flags. |
+| C21 | F-5, 20 April 2016, hours on stream | 5.8 | valid | 07:30, `15_9_F_5_2016_04_20.xml`: "Perforated well interval 3501-3510 m." | Confirms. Converted to a producer: a plug and two new intervals, then first flow on 20 April. |
+| C22 | F-14, 21 May 2008, wellhead pressure | 0.0 | failed (dropout) | 06:00, `15_9_F_14_2008_05_22.xml`: "RIH with 12 1/4" drilling BHA" | Confirms. Still being drilled, with no tree: a zero wellhead pressure is no reading. Shaped R2's change. |
+| C23 | F-11, 17 July 2013, wellhead pressure | 0.0 | failed (dropout) | 11:00, `15_9_F_11_B_2013_07_18.xml`: "WHP: 51 bar" | Confirms. The crew read 51 bar at the wellhead while the file has zero: the well's data hadn't begun. Shaped R2's change. |
+| C24 | F-1 C, 10 April 2014, wellhead pressure | 0.0 | failed (dropout) | 01:00, `15_9_F_1_C_2014_04_11.xml`: "WHP stabilized at 33,5 bar." | Confirms. The crew read 28 to 33.5 bar at the wellhead while the file has zero: the well's data hadn't begun. Shaped R2's change. |
+| C25 | F-15 D, 20 July 2016, wellhead pressure | 0.0 | failed (dropout) | 03:45, `15_9_F_15_D_2016_07_13.xml`: "Lifted XT to moonpool" | Confirms. The tree was lifted on 12 July: no wellhead reading after it. Shaped R2's change. |
+| C26 | F-12, 15 August 2016, wellhead pressure | 0.0 | failed (dropout) | 12:00, `15_9_F_12_2016_08_16.xml`: "Observed pressure inside tree increased to 55 Bar." | Confirms. The tree held 55 bar while the file has zero. Shaped R2's change. |
+| C27 | F-14, 10 August 2016, wellhead pressure | 10.9 | suspect (flat_value) | 06:30, `15_9_F_14_2016_08_02.xml`: "Lifted XT from XT-deck to moonpool." | Confirms. The tree was lifted on 1 August, yet the file reads 10.87 to 10.88 bar to 17 September. R3 now flags a pressure that stays within 0.05 bar for two weeks. This case prompted that check, so it isn't independent evidence for it. |
+| C28 | F-14, 25 August 2016, annulus pressure | 10.6 | suspect (flat_value) | 11:15, `15_9_F_14_2016_08_04.xml`: "Released and pulled TH, 25 ton overpull." | Confirms. The tubing hanger and tubing were pulled on 3 August and the casing after: there was no closed annulus left, yet the file reads 10.57 to 10.58 bar from 11 August. |
+| C29 | F-12, 25 August 2016, annulus pressure | 20.0 | suspect (flat_value) | 04:30, `15_9_F_12_2016_08_19.xml`: "Pull tubing hanger free" | Confirms. The tubing hanger was pulled on 18 August, opening the annulus to the rig, yet the file reads 19.94 to 19.96 bar from 20 August. |
+| C30 | F-5, 12 September 2016, wellhead pressure | 0.085 | suspect (flat_value) | 03:30, `15_9_F_5_2016_09_01.xml`: "Lifted XT into moonpool and landed on skid." | Confirms. The tree was lifted on 31 August, yet the file reads 0.07 to 0.09 bar at the wellhead from 4 September. |
+
+Abbreviations in the crew's words: DHPG and DHTG, downhole pressure and temperature gauge; DHSV, downhole safety valve; XT or XMT, Christmas tree; TH, tubing hanger; BHA, bottom-hole assembly, the tools on the end of the pipe run into the well; RIH, run in hole; WHP, wellhead pressure; SW, seawater. The moonpool is the opening in the rig's deck that equipment is lowered through. The multibowl is the wellhead body that the control lines pass through, and the control lines are the cables and small tubes that run to the downhole gauge and valves.
 
 ## The events layer
 
