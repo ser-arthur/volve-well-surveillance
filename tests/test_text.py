@@ -9,8 +9,13 @@ from surveillance.rules import REASONS
 ROOT = Path(__file__).resolve().parents[1]
 
 
+CREW_QUOTE = re.compile(r'(`[^`]+\.xml`: )"[^"]*"')
+
+
 def prose(path: Path) -> list[str]:
+    """Our own text in a document: code blocks, and the crew's words quoted from a report, are left out."""
     text = re.sub(r"```.*?```", "", path.read_text(encoding="utf-8"), flags=re.DOTALL)
+    text = CREW_QUOTE.sub(r"\1", text)
     pieces = []
     for line in text.splitlines():
         line = line.strip()

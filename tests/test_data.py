@@ -1,3 +1,5 @@
+import hashlib
+
 import pandas as pd
 import pytest
 
@@ -37,3 +39,8 @@ def test_field_totals_over_the_whole_record(daily):
 def test_figures_match_statoils_2012_annual_report_for_volve(daily, month, column, expected):
     total = daily.loc[daily["date"].dt.to_period("M") == pd.Period(month), column].sum()
     assert total == pytest.approx(expected, abs=5)
+
+
+def test_the_data_file_is_equinors_original():
+    digest = hashlib.sha256(data.DATA_PATH.read_bytes()).hexdigest()
+    assert digest == "514d4e38763e09be7fbad12313429909b9799b1a6ec999bf5f36e0df1b6c9cae"

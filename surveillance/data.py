@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 
-DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "oilwell_production_data.xlsx"
+DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "Volve production data.xlsx"
 DAILY_SHEET = "Daily Production Data"
 
 COLUMNS = {

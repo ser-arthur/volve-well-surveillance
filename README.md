@@ -8,7 +8,7 @@ An unusual number in that file has two possible explanations: the record is wron
 
 This project gives every reading two labels: what the well was doing that day, and whether the reading can be used, with the reasons. Nothing is deleted, and real well events stay usable, so a later step can look for abnormal behaviour in readings it can trust. [docs/how-it-works.md](docs/how-it-works.md) explains the reasoning from start to finish.
 
-**Status:** first version in progress. Rules R1 to R13 are built and tested, and scored against faults planted in clean stretches of the real data and two rounds of blind review by two AI agents: one before the rules were changed in answer to it, and one after, on fresh readings.
+**Status:** first version in progress. Rules R1 to R13 are built and tested, and scored against faults planted in clean stretches of the real data, two rounds of blind review by two AI agents, one before the rules were changed in answer to it and one after, and the crews' daily drilling reports from the time.
 
 ## The labels
 
@@ -45,6 +45,8 @@ Faults of seven kinds were planted in clean stretches of the real data, 93 to 97
 
 A blind review then judged real readings, flagged and unflagged, without seeing the rules. Two AI agents, each briefed as a petroleum engineer and each running on a different language model, labelled every item independently, and in each round agreed on data fault or not for 91% of the items both decided. In the first round, of 200 readings, they found that R5 and two of R9's checks mostly flagged readings that were right, and drew attention to the injectors' choke pressure drop, zero on every day and labelled valid. The rules were changed in answer, with the 2016 well kills judged to be pumping, and scored again on 177 fresh readings. Weighted by how often each rule fires, the share of flags the agents confirm rose from 72% and 55% to 82% and 67%, and neither agent found a fault among the 80 unflagged readings. R3's held temperatures on steady flow are now the weakest point. [docs/how-it-works.md](docs/how-it-works.md#blind-review) has both rounds, the changes, the evidence on the kills and the limits of a review by agents.
 
+Equinor's release also holds the daily drilling reports, written by the crew for every day the rig worked on a well. Read after the second round was committed, they confirm the 2016 kills as bullheading, the gauge cables cut after them, F-14's gauge coming alive in 2008, R9's flags on a morning of unbooked flow, and the context on the days of well work but one. They also showed that most of the zero wellhead pressures R2 had stopped flagging after round 1 were no reading at all, so R2 flags them again. They contradict the rules in three places, which stay open: a downhole reading on F-14 a month before its gauge was installed, three hours of flow on F-1 C with none booked, and six weeks of wellhead pressure on F-14 after its tree was lifted. [docs/how-it-works.md](docs/how-it-works.md#the-crews-records) has the details.
+
 ## Run it
 
 Python 3.12 or later.
@@ -61,11 +63,11 @@ pytest
 
 `python -m surveillance.faults` plants faults in clean stretches of the data and scores the rules on them. It takes a few minutes and writes its results to `output/`.
 
-`python -m surveillance.review page` writes the blind review page to `output/blind_review.html`, for the sample in `review/sample.csv`. `python -m surveillance.review score labels.csv [sample.csv]` scores labels saved from that page, or the agents' labels in `review/`, against the first sample or the one given. `python -m surveillance.agent_review` writes the agents' batches and collects their answers.
+`python -m surveillance.review page` writes the blind review page to `output/blind_review.html`, for the sample in `review/sample.csv`. `python -m surveillance.review score labels.csv [sample.csv]` scores labels saved from that page, or the agents' labels in `review/`, against the first sample or the one given. `python -m surveillance.agent_review` writes the agents' batches and collects their answers. `python -m surveillance.records` reads the drilling reports in `data/drilling_reports/` and counts them by the day's context.
 
 ## Data and licence
 
-The data is from the Volve field, made available by Equinor and the Volve licence partners under the [Equinor Open Data Licence](https://www.equinor.com/content/dam/statoil/documents/what-we-do/Equinor-HRS-Terms-and-conditions-for-licence-to-data-Volve.pdf). The file in `data/` remains under that licence.
+The data is from the Volve field, made available by Equinor and the Volve licence partners under the [Equinor Open Data Licence](https://www.equinor.com/content/dam/statoil/documents/what-we-do/Equinor-HRS-Terms-and-conditions-for-licence-to-data-Volve.pdf). The files in `data/` are Equinor's, as published in the Volve data village, unchanged: `Volve production data.xlsx`, and the daily drilling reports for the seven wells in `drilling_reports/`. They remain under that licence.
 
 The code is under the Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 

@@ -76,10 +76,10 @@ def test_r8_the_tubing_pressure_drop_is_valid_only_with_both_inputs_usable(table
         index=["well", "date"], columns="channel", values="trust", aggfunc="first"
     )
     valid = wide[wide["dp_tubing"] == trust.VALID]
-    assert len(valid) == 6526
+    assert len(valid) == 6520
     assert (valid["dhp"] == trust.VALID).all()
     assert (valid["whp"] == trust.VALID).all()
-    assert (wide["dp_tubing"] == trust.FROM_FAILED_INPUT).sum() == 2454
+    assert (wide["dp_tubing"] == trust.FROM_FAILED_INPUT).sum() == 2460
 
 
 def test_r8_oil_rate_on_days_with_hours_and_no_volume(table):

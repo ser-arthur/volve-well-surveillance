@@ -6,9 +6,13 @@ day's average affects both, and most rules here flag both channels.
 R1 failed: zero from the day after the last positive pressure reading to the end
 of the record, for at least FAILED_MIN_DAYS days.
 R2 dropout: a zero that can't be a reading. Downhole pressure and temperature
-are never zero in a well. Wellhead temperature is never exactly 0 °C. Wellhead
-pressure can fall to zero when a shut-in well is bled down, or before a well
-starts, so a zero counts only while the well is on stream.
+are never zero in a well. Wellhead temperature is never within ZERO_FLOOR of
+0 °C. Wellhead pressure can fall to zero when a shut-in well is bled down, so a
+zero pressure counts as no reading while the well is on stream, or when the
+wellhead temperature that day is missing or within ZERO_FLOOR of zero too, which
+shows the wellhead instruments weren't reporting. The drilling reports place
+such days before a well's tree was in service, after it was lifted, or before
+the well's data began.
 R3 held value: the same value, to HELD_DECIMALS places, on at least
 HELD_MIN_REPEATS consecutive days after the first. A working instrument's daily
 average always moves. The first day of the run is kept. The choke is a setting
@@ -49,6 +53,7 @@ HELD_DECIMALS = 3
 HELD_MIN_REPEATS = 2
 HELD_CHANNELS = ["dhp", "dht", "whp", "wht", "annulus", "dp_choke"]
 HELD_FLOOR = 0.01
+ZERO_FLOOR = 0.01
 RETURN_MAX_RATIO = 0.9
 PUMP_RISE = 10.0
 PUMP_DAYS = 2
@@ -193,8 +198,9 @@ def pumped(days: pd.DataFrame) -> pd.Series:
 
 def wellhead_dropout(days: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     on_stream = days["context"].isin([FLOWING, FLOWING_PART])
-    wht_zero = days["wht"] == 0
-    whp_zero = (days["whp"] == 0) & on_stream
+    wht_zero = days["wht"].abs() < ZERO_FLOOR
+    wht_silent = wht_zero | days["wht"].isna()
+    whp_zero = (days["whp"] == 0) & (on_stream | wht_silent)
     return whp_zero, wht_zero
 
 

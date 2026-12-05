@@ -56,7 +56,7 @@ def test_r7_never_flags_a_reading_on_its_own(table):
     assert groups == {"R4 part-day outage", "R6 cold reading"}
 
 
-def test_the_second_draw_fills_each_group_it_can(drawn):
+def test_the_draw_fills_each_group_it_can(drawn):
     expected = {
         "No flag, changed day": 50,
         "R3 held value": 37,
@@ -75,14 +75,26 @@ def test_the_draw_is_repeatable(table, sample, drawn):
     assert review.draw(table, seed=review.SEED_2, exclude=sample, prefix="W").equals(drawn)
 
 
-def test_the_second_sample_is_the_second_draw_and_shares_no_well_day_with_the_first(sample, sample_2, drawn):
+def test_the_second_sample_shares_no_well_day_with_the_first(sample, sample_2):
     assert sample_2.columns.tolist() == ["item", "well", "date", "channel"]
     assert sample_2["item"].tolist() == [f"W{i:03d}" for i in range(1, 178)]
-    assert sample_2["well"].tolist() == drawn["well"].tolist()
-    assert sample_2["channel"].tolist() == drawn["channel"].tolist()
-    assert (sample_2["date"].to_numpy() == pd.to_datetime(drawn["date"]).to_numpy()).all()
     assert not sample_2.duplicated(["well", "date"]).any()
     assert not set(zip(sample_2["well"], sample_2["date"])) & set(zip(sample["well"], sample["date"]))
+
+
+def test_the_second_sample_items_keep_the_groups_they_were_drawn_in(table, sample_2):
+    keyed = table.set_index(["well", "date", "channel"])["reasons"]
+    reasons = keyed.loc[list(zip(sample_2["well"], sample_2["date"], sample_2["channel"]))].to_numpy()
+    groups = pd.Series([review.group_of(c, r) for c, r in zip(sample_2["channel"], reasons)])
+    assert groups.value_counts().to_dict() == {
+        review.NO_FLAG: 80,
+        "R3 held value": 37,
+        "R2 wellhead dropout": 23,
+        "R4 part-day outage": 15,
+        "R9 volumes and hours": 12,
+        "R11 field-wide hold": 8,
+        "R6 cold reading": 2,
+    }
 
 
 def test_each_item_is_its_own_well_day(sample):

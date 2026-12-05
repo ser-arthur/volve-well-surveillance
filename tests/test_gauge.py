@@ -23,27 +23,34 @@ def test_r2_downhole_zeros_outside_the_failed_tails_are_dropouts(table):
     assert (out["trust"] == "failed").all()
 
 
-def test_r2_wellhead_temperature_is_never_exactly_zero(table):
+def test_r2_wellhead_temperature_is_never_within_0_01_of_zero(table):
     out = flagged(table, "wht", "dropout")
-    assert out["well"].value_counts().to_dict() == {"F-14": 179, "F-15 D": 68, "F-12": 35, "F-11": 15, "F-1 C": 5}
+    assert out["well"].value_counts().to_dict() == {"F-14": 198, "F-15 D": 68, "F-12": 35, "F-11": 15, "F-1 C": 5}
+    near = out[out["value"] != 0]
+    assert len(near) == 19
+    assert set(near["well"]) == {"F-14"}
+    assert (near["date"] < "2008-07-01").all()
 
 
-def test_r2_wellhead_pressure_zero_counts_only_on_stream(table):
+def test_r2_wellhead_pressure_zero_counts_on_stream_or_with_a_silent_wellhead(table):
     out = flagged(table, "whp", "dropout")
-    assert out["well"].value_counts().to_dict() == {"F-11": 2, "F-12": 1, "F-14": 1}
-    assert set(out["context"]) <= {"flowing", "flowing_part"}
-    whp = table[table["channel"] == "whp"]
-    kept = whp[(whp["value"] == 0) & (whp["reasons"] == "")]
-    assert kept.groupby(["well", "context"]).size().to_dict() == {
-        ("F-1 C", "before_start"): 4,
-        ("F-1 C", "shut_in"): 5,
-        ("F-11", "before_start"): 13,
-        ("F-12", "shut_in"): 35,
-        ("F-14", "before_start"): 139,
-        ("F-14", "shut_in"): 9,
-        ("F-15 D", "shut_in"): 68,
-        ("F-5", "shut_in"): 2,
+    assert out["well"].value_counts().to_dict() == {
+        "F-14": 144,
+        "F-15 D": 68,
+        "F-12": 36,
+        "F-11": 15,
+        "F-1 C": 5,
+        "F-5": 2,
     }
+    on_stream = out[out["context"].isin(["flowing", "flowing_part"])]
+    assert on_stream["well"].value_counts().to_dict() == {"F-11": 2, "F-12": 1, "F-14": 1}
+    wide = table[table["channel"].isin(["whp", "wht"])].pivot_table(
+        index=["well", "date"], columns="channel", values="value", aggfunc="first"
+    )
+    whp = table[table["channel"] == "whp"]
+    kept = whp[(whp["value"] == 0) & (whp["reasons"] == "")].set_index(["well", "date"])
+    assert kept.groupby(["well", "context"]).size().to_dict() == {("F-1 C", "shut_in"): 4, ("F-14", "shut_in"): 5}
+    assert (wide.loc[kept.index, "wht"] >= 0.01).all()
 
 
 def test_r3_held_values_by_channel(table):

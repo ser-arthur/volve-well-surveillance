@@ -4,7 +4,7 @@ This document follows the project's reasoning in order: the data, the problem wi
 
 ## 1. The data
 
-Volve is an oil field in the Norwegian North Sea, operated by Statoil, now Equinor. It produced from February 2008 to September 2016, and in 2018 Equinor released its data to the public. This project uses the daily production file: one row per well per day for seven wells.
+Volve is an oil field in the Norwegian North Sea, operated by Statoil, now Equinor. It produced from February 2008 to September 2016, and in 2018 Equinor released its data to the public. This project uses the daily production file, `Volve production data.xlsx`, as Equinor published it in the Volve data village: one row per well per day for seven wells. The daily drilling reports from the same release serve as evidence, in section 8.
 
 | Well | Role |
 |---|---|
@@ -105,7 +105,7 @@ A reading can collect several reasons. It takes the most serious trust among the
 
 Trust belongs to each reading. A label for the whole day would throw information away: after F-12's gauge failed, its downhole readings are useless, while its wellhead pressure, choke and volumes are as good as before. A summary per day, such as which channels can be used, can be derived from the readings whenever it's needed.
 
-Across the record, 123,294 of the 149,866 readings with a value are valid, 12,363 allocated, 614 suspect, 2,463 calculated from a failed input, 4,930 failed, and 6,202 not fitted, from channels that read exactly zero for a whole role.
+Across the record, 123,003 of the 149,866 readings with a value are valid, 12,363 allocated, 614 suspect, 2,469 calculated from a failed input, 5,215 failed, and 6,202 not fitted, from channels that read exactly zero for a whole role.
 
 ## 7. The rules
 
@@ -114,7 +114,7 @@ Each rule looks for one kind of data fault. They are grouped here by where the f
 | Source | Rule | What it finds | Trust it gives |
 |---|---|---|---|
 | Instrument | R1 Failed gauge | A gauge that reads zero from one day to the end of the record | failed |
-| | R2 Dropout | A zero that can't be a reading, such as a downhole pressure of zero, or a zero wellhead pressure while the well flows | failed |
+| | R2 Dropout | A zero that can't be a reading, such as a downhole pressure of zero, or a zero wellhead pressure while the well flows or while the wellhead temperature reads nothing either | failed |
 | | R3 Held value | A measured reading repeats the same value, to 0.001, for two or more days after the first: the gauge has stuck. It checks the downhole and wellhead pressures and temperatures, the annulus pressure and the choke pressure drop. The choke is left out, since it's a setting an operator can leave alone for weeks, and so are readings within 0.01 of zero | suspect |
 | | R4 Part-day outage | Pressure and temperature both down by the same fraction: the gauge worked for part of the day, and the missing hours averaged in as zero. Also a gauge's first days back after reading zero, while both readings are still well below the next day's | suspect |
 | | R5 Commissioning | Gauge readings from before the well first produced: real readings of a well not yet started | a note; stays valid |
@@ -131,7 +131,7 @@ Two findings from building them: R7 never flags a reading on its own in this fil
 
 ## 8. Checking the rules
 
-### Three kinds of evidence
+### Four kinds of evidence
 
 Two questions need answering. Do the rules work as designed? That is verification. Does the design match what really happened at Volve? That is validation. Each kind of evidence covers a gap in the one before it.
 
@@ -140,8 +140,9 @@ Two questions need answering. Do the rules work as designed? That is verificatio
 | Tests on known cases | Our own audit of the data | Each rule does what it was meant to do | The rules were built from these cases, so the check is partly circular |
 | Planted faults | Faults we put into clean data ourselves, so the truth is certain | How many faults of each kind get caught, and how many clean readings get flagged by mistake | Real faults may not look like the ones we invented, and no real well events appear in it |
 | Blind review | Judgement on real readings, by two AI agents briefed as engineers, who never saw the rules | How often a flag is right on the real record, and what the rules miss | The agents are AI models, no engineer has checked their labels yet, and some groups are small |
+| The crew's records | Equinor's daily drilling reports, written at the time by the crew working on a well | What happened to a well on the days the rig worked on it, and what its gauges read | They cover only those days, about 3% of well-days, and nothing the recording system or the bookkeeping did |
 
-As an analogy from machine learning: the rules are a model written by hand, the known cases are its training data, the planted faults are a test set with certain answers, and the blind review is a held-out test set labelled by reviewers who never saw the model.
+As an analogy from machine learning: the rules are a model written by hand, the known cases are its training data, the planted faults are a test set with certain answers, the blind review is a held-out test set labelled by reviewers who never saw the model, and the crew's records are labels made at the time, for the few cases they cover.
 
 ### Tests on known cases
 
@@ -249,7 +250,7 @@ Each change below follows from the first round's findings. On the 2016 kills, th
 - **R4 catches a gauge coming back part-way through a day.** On a gauge's first days back after reading zero, while both readings are still below 90% of the next day's, it flags them. This catches the fault both agents found among the pre-production readings, and 7 days in all, every one on F-14.
 - **R9 flags the reading that is wrong.** A trace of volume against zero hours flags the volume; a volume of a tenth of the well's usual full day or more flags the hours. Hours with no volume flag the volumes only when the wellhead warmed to at least half its usual flowing temperature, showing fluid came up. The injectors have no wellhead readings, so the check stays silent on them.
 - **R3 leaves out readings within 0.01 of zero.** 15 flags fewer.
-- **R2 at the wellhead flags a zero pressure only while the well is on stream.** 245 flags fewer.
+- **R2 at the wellhead flags a zero pressure only while the well is on stream.** 245 flags fewer. The crew's records later showed that most of those zeros were no reading at all, and the change was reversed for them: see [Changes made after the records](#changes-made-after-the-records).
 - **R6 treats pumping as a well event.** The evidence follows.
 
 One proposal was dropped on a closer look. Round 1 suggested R6 flag the temperature alone, from a single case. Across the cold days, both agents called the downhole pressure a fault on 5 of the 6 they both decided, so R6 still flags both readings.
@@ -269,7 +270,7 @@ One proposal was dropped on a closer look. Round 1 suggested R6 flag the tempera
 | F-14 | 1 August | 140.1 | 43.9 | 7.2 | The gauge's last part-day |
 | F-14 | 2 August | 0.0 | 0.0 | 10.9 | The gauge reads zero to the end of the record |
 
-Five things together mark a bullhead kill, where kill fluid is pumped down the tubing to push the well's fluids back into the reservoir: the well was shut in; the wellhead pressure jumped, which is the pumps at surface; the downhole pressure rose, from the pumps and the heavier column; the downhole temperature fell sharply as cold fluid reached the gauge; and, where the gauge survived, it warmed back over the following days. A failing gauge gives no reason for the wellhead pressure to rise on the same day. So the readings on F-15 D from 10 to 12 July and on F-14 on 30 and 31 July are real readings of a well event, and R6 now gives them a note. After the kills, F-15 D's readings froze and F-14's gauge failed; those days stay flagged. That the wells were being made safe at the end of the field's life fits the timing, but the file doesn't say so.
+Five things together mark a bullhead kill, where kill fluid is pumped down the tubing to push the well's fluids back into the reservoir: the well was shut in; the wellhead pressure jumped, which is the pumps at surface; the downhole pressure rose, from the pumps and the heavier column; the downhole temperature fell sharply as cold fluid reached the gauge; and, where the gauge survived, it warmed back over the following days. A failing gauge gives no reason for the wellhead pressure to rise on the same day. So the readings on F-15 D from 10 to 12 July and on F-14 on 30 and 31 July are real readings of a well event, and R6 now gives them a note. After the kills, F-15 D's readings froze and F-14's gauge failed; those days stay flagged. That the wells were being made safe at the end of the field's life fits the timing, but the file doesn't say so. The drilling reports, read after this was committed, settle it: see [The crew's records](#the-crews-records).
 
 The rule: a cold reading on a shut-in day within 2 days of the wellhead pressure rising by 10 bar or more from one day to the next, with the downhole pressure no lower than it was before that rise, is pumping. Nowhere else in the record does that combination occur.
 
@@ -295,13 +296,47 @@ Neither agent called any of the 80 unflagged readings a fault. Weighted by each 
 What round 2 shows:
 
 - **R9 now mostly flags the right reading:** 8 of 10 with each agent, against 3 of 10 before. The two it didn't convince them on were a trace of 1 Sm³ injected on a shut-in day, which both called effectively zero, and a field-wide trip of under an hour, where the wellhead was still warm from the hours before. Requiring more than an hour on stream would deal with the second.
-- **R2 at the wellhead now flags zero temperatures, and only 4 zero pressures, all on stream.** All 23 sampled items are zero wellhead temperatures. Agent A confirmed all 23. Agent B again called most of them the usual value for a well not flowing, the same split as round 1.
+- **R2 at the wellhead now flags zero temperatures, and only 4 zero pressures, all on stream.** All 23 sampled items are zero wellhead temperatures. Agent A confirmed all 23. Agent B again called most of them the usual value for a well not flowing, the same split as round 1. R2 has changed again since, after the crew's records; none of round 2's items changes group under the new rule, so these scores stand.
 - **R3 is now the weakest rule.** Of the 15 flags at least one agent didn't confirm, 13 are downhole temperatures, 11 of them on F-14. They hold to 0.001 °C for days on steady flow while sitting within hundredths of a degree of the trend either side: a quiet signal compressed by the data system, close enough to right to use. The agents split on these in round 1 as well. The next change would give such holds a note and keep flagging holds that sit off the trend, and it would need a third sample to score.
 - **No misses.** In round 1, three of Agent A's four misses were the injectors' choke pressure drop, now not fitted.
 
 ### Limits of the review
 
 The agents run on AI models from the same provider, so they may share blind spots, and they are less independent than an outside engineer would be. No engineer has checked their labels yet. Their agreement shows that the labels are consistent; it can't show they are right. Where they split, the split is often over how to read the brief, such as whether a zero that stands in for a missing reading counts as wrong. The unflagged sample leans towards days the well changed, so its miss rate describes those days, and 14 of its 80 items are the injectors' choke pressure drop at zero, which makes the unflagged items easier to judge than they look.
+
+### The crew's records
+
+The fourth kind of evidence comes from the field itself. Equinor's release includes the daily drilling reports: one for each day the rig worked on a well, written by the crew at the end of it, with the work hour by hour. Besides drilling, the rig logged wells while they produced, set plugs, perforated new zones and, in 2016, plugged the wells for good. 466 reports fall inside the wells' records in the production file, and they are in `data/drilling_reports/`, unchanged. They were read only after round 2 was committed, so our reading of the 2016 events was on record before them.
+
+The reports can show what happened to a well and what its gauges read on the day. They can't show what the recording system or the bookkeeping did. Two checks were made.
+
+**The context on days of well work.** On 191 of the report days, the file has the well on stream or shut in. On each of the 68 on stream, the crew's account fits: logging while the well flowed part of the day, rigging up while production went on, or handing the well back. Of the 123 shut in, 14 mention flowing or injecting. Read in full, 13 fit, such as grease injected into the wireline equipment or the well handed back at the end of the day, and one disagrees: on 4 December 2014, after perforating, F-1 C flowed from 20:40, and the file books no hours that day. `review/report_days.csv` has every day and its check.
+
+**27 readings against what the crew wrote.** `review/well_records.csv` lists each reading with its report, the time and the crew's words, and a test checks that the words are in the report and that the reading's label is still the one recorded.
+
+| What the crew recorded | Readings | What it shows |
+|---|---|---|
+| Both wells bullheaded with seawater, then cemented: F-15 D on 10 July 2016, 1,370 m³ at 60 to 182 bar; F-14 on 30 July, 208 m³ | 4 | R6's note is right, on the days of pumping and on the days after, when the crew tested the cement and still read the gauge |
+| The gauge cables cut: on F-15 D on the morning of 12 July, on F-14 from 11:00 on 1 August | 4 | R3's flag on F-15 D's frozen readings and R1's on F-14's zeros are right. F-14's 140.1 bar on 1 August is half the 274 bar the crew read at midnight, a part-day average, which R6 flags as cold |
+| F-14's gauge run in on 22 June 2008, and its connection finished on 29 June | 2 | R2's and R4's flags are right |
+| Gauge readings before first production, and on steady days | 5 | The crew's readings are within 0.6 bar and 0.9 °C of the daily values |
+| F-1 C flowing all morning on 5 December 2014, with no volume booked | 2 | R9 keeps the hours and flags the volumes, as it should |
+| New zones on F-12 in November 2014 and on F-5 in April 2016 | 2 | Real changes that no rule flags |
+| Zero wellhead pressures on days with no tree, or before the data began while the crew read 28 to 55 bar | 5 | These shaped the change below, so they no longer count as evidence for it |
+| F-14 still being drilled on 21 May 2008, a month before its gauge went in | 1 | Contradicts: the file has a downhole pressure of 240 bar that day, labelled valid |
+| F-1 C flowing from 20:40 on 4 December 2014 | 1 | Contradicts: no hours booked |
+| F-14's tree lifted on 1 August 2016 | 1 | Contradicts: the file reads 10.87 to 10.88 bar at the wellhead for six more weeks, labelled valid |
+
+On the 2016 events, the reports confirm the reading made from the file: bullhead kills, as the first step of plugging the wells for good. They correct two details of the table above. On 11 and 31 July the crew was waiting on the cement and pressure-testing it, so the pumping had stopped, and the gauge was cooler from the seawater of the day before. And on 12 July F-15 D's tree was lifted, so its wellhead pressure of zero is no reading.
+
+F-12's gauge failure on 12 October 2010 isn't explained: the last work on the well before it, three weeks earlier, was logging and a bridge plug, and the reports don't mention the gauge. The reservoir engineers' model in the same release (`SCH_010916_10DAYS.SCH`) agrees with the rules where it can: it has no bottomhole pressure for F-12 from 17 October 2010, for F-14 in its outages of April 2009 and February 2010 and from August 2016, or for F-15 D from 17 July 2016. It also leaves out F-14's pressures from December 2012 to April 2013, which the rules accept and which respond normally to shut-ins, for a reason the files don't give.
+
+### Changes made after the records
+
+- **R2 at the wellhead flags a zero pressure again when the wellhead temperature reads nothing either.** After round 1, R2 kept the 275 zero wellhead pressures on days a well wasn't on stream. For 258 of them the reports show there was nothing to read: F-14 before its tree was in service (139 days), F-15 D after its tree was lifted (68), F-12 from the day its tree held 55 bar while the file read zero (34), and F-11 and F-1 C before their data began (13 and 4), while the crew read 28 to 80 bar at the wellhead. On every one of those days the wellhead temperature is zero, within 0.01 of zero, or blank. R2 now flags a zero pressure on such a day, and counts a temperature within 0.01 of zero as zero. That flags 266 of the 275; the 9 it keeps have a working wellhead temperature, and no report covers them. The same tolerance flags 19 wellhead temperatures of under 0.01 °C on F-14 before it had a tree.
+- **Three contradictions stay open.** F-14's downhole readings of 20 to 22 May 2008 and its wellhead pressure after the tree was lifted keep their labels for now. Rules on the production file alone may catch both: one for readings from a gauge before its record begins for good, one for a reading that barely moves for weeks. Feeding the reports to the rules would catch them for certain, but the reports would then stop being a test of the rules. F-1 C's three unbooked hours on 4 December 2014 leave nothing in the file for a rule to find.
+
+The planted-fault bench, run again after the change, gave identical results.
 
 ## 9. Limits
 
@@ -310,6 +345,7 @@ The agents run on AI models from the same provider, so they may share blind spot
 - The context comes from hours and volumes alone, as recorded.
 - R10 finds only large jumps, at steady instruments. R13 can't separate a gauge step from a real one while production is changing.
 - The blind review rests on two AI agents, with no engineer's labels yet, and R3's held temperatures on steady flow are still flagged where the agents mostly judged them usable.
+- The crew's records cover only the 466 days the rig worked on a well within the wells' records, about 3% of well-days, and show nothing of the recording system or the bookkeeping.
 
 ## 10. What comes next
 
@@ -319,4 +355,6 @@ The agents run on AI models from the same provider, so they may share blind spot
 - Plot trusted shut-in downhole pressures over time for each well, as a view of reservoir pressure.
 - Look for abnormal behaviour using only trusted readings.
 - Rebuild F-12's downhole pressure after its gauge failed, from the readings that still work.
-- Check what Equinor's full Volve release adds. It may hold readings taken more often than daily, which would let the rules be checked against the source the daily file was built from, and well tests and reports that could check the allocated volumes. Its contents haven't been reviewed yet.
+- Try rules on the production file alone for the two open contradictions, and score them against the crew's records.
+- Decide whether a table of well events taken from the reports should feed the rules, as an optional layer reported separately.
+- Use the rest of the release: the reservoir model's PVT tables, for the dashboard's voidage figure, and its history of rates and pressures.
