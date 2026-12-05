@@ -7,4 +7,5 @@ https://www.equinor.com/content/dam/statoil/documents/what-we-do/Equinor-HRS-Ter
 The data files, data/Volve production data.xlsx and the daily drilling reports
 in data/drilling_reports/, are Equinor's files as published in the Volve data
 village, unchanged. They are not covered by the Apache License; they remain
-under Equinor's licence.
+under Equinor's licence, as do the excerpts from the reports quoted in
+events/well_events.csv and review/well_records.csv.

@@ -14,6 +14,9 @@ Each rule finding adds a reason. A reading with a value takes the most serious
 trust among its reasons, in the order of TRUST. Calculated values are then
 checked against their inputs (rule R8). The reasons stay listed whatever the
 trust, so anyone can see why.
+
+With events=True, the events layer adds the well events from the drilling
+reports on top of the rules, with reasons E1 to E4 (see surveillance.events).
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from __future__ import annotations
 import pandas as pd
 
 from surveillance import context, data, derived
+from surveillance import events as well_events
 from surveillance.rules import (
     FROM_FAILED_INPUT,
     REASONS,
@@ -78,8 +82,9 @@ def _apply(table: pd.DataFrame, findings: pd.DataFrame) -> pd.DataFrame:
     if findings.empty:
         reasons = pd.DataFrame(columns=["well", "date", "channel", "reasons", "worst"])
     else:
+        # The rules' reasons first, by rule code, then the events layer's.
         found = findings.assign(
-            order=findings["reason"].map(lambda r: REASONS[r].rule),
+            order=findings["reason"].map(lambda r: ("1" if r in well_events.EVENT_REASONS else "0") + REASONS[r].rule),
             level=findings["reason"].map(lambda r: rank[REASONS[r].trust]),
         ).sort_values(["order", "reason"])
         reasons = found.groupby(["well", "date", "channel"], sort=False).agg(
@@ -118,11 +123,13 @@ def _from_failed_input(days: pd.DataFrame, raw: pd.DataFrame) -> pd.DataFrame:
     return collect(frames)
 
 
-def build(daily: pd.DataFrame | None = None) -> pd.DataFrame:
-    """The trust table for the whole record."""
+def build(daily: pd.DataFrame | None = None, events: bool = False) -> pd.DataFrame:
+    """The trust table for the whole record, from the rules alone or with the events layer."""
     days = days_with_derived(data.load_daily() if daily is None else daily)
     raw_channels = [c for c in data.CHANNELS if c != "dp_tubing"]
     findings = collect([module.findings(days) for module in RULE_MODULES])
+    if events:
+        findings = collect([findings, well_events.findings(days)])
 
     raw = _apply(_base(days, raw_channels), findings)
     calculated = ["dp_tubing", *derived.DERIVED]

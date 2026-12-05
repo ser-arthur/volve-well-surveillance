@@ -124,6 +124,27 @@ REASONS = {
         "After a gauge outage, downhole minus wellhead pressure moved by more than 5 bar while the choke and oil "
         "rate held steady.",
     ),
+    "no_tree": Reason(
+        "E1",
+        FAILED,
+        "The drilling reports show no Christmas tree on the well that day, so there was no wellhead instrument "
+        "to read.",
+    ),
+    "no_gauge": Reason(
+        "E2",
+        FAILED,
+        "The drilling reports show the downhole gauge wasn't connected that day: not yet hooked up, or its cable cut.",
+    ),
+    "annulus_opened": Reason(
+        "E3",
+        FAILED,
+        "The drilling reports show the tubing hanger pulled, so there was no closed annulus left to measure.",
+    ),
+    "flow_not_booked": Reason(
+        "E4",
+        SUSPECT,
+        "The drilling reports record the well flowing that day, but no hours on stream are booked.",
+    ),
 }
 
 FINDING_COLUMNS = ["well", "date", "channel", "reason"]

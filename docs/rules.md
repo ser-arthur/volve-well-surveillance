@@ -134,3 +134,42 @@ Equinor's daily drilling reports for the seven wells are in `data/drilling_repor
 | E28 | F-14, 25 August 2016, annulus pressure | 10.6 | suspect (flat_value) | 11:15, `15_9_F_14_2016_08_04.xml`: "Released and pulled TH, 25 ton overpull." | Confirms. The tubing hanger and tubing were pulled on 3 August and the casing after: there was no closed annulus left, yet the file reads 10.57 to 10.58 bar from 11 August. |
 | E29 | F-12, 25 August 2016, annulus pressure | 20.0 | suspect (flat_value) | 04:30, `15_9_F_12_2016_08_19.xml`: "Pull tubing hanger free" | Confirms. The tubing hanger was pulled on 18 August, opening the annulus to the rig, yet the file reads 19.94 to 19.96 bar from 20 August. |
 | E30 | F-5, 12 September 2016, wellhead pressure | 0.085 | suspect (flat_value) | 03:30, `15_9_F_5_2016_09_01.xml`: "Lifted XT into moonpool and landed on skid." | Confirms. The tree was lifted on 31 August, yet the file reads 0.07 to 0.09 bar at the wellhead from 4 September. |
+
+## The events layer
+
+An optional layer, off by default, adds well events from the crew's records with reasons of their own. `events/well_events.csv` holds the events; `surveillance/events.py` applies them, through `trust.build(events=True)`; `python -m surveillance.events` compares the table with and without them. An event changes whole days only, so the day it happened is left to the rules, except for flow with no hours booked, which is about that day alone. `tests/test_events.py` checks each quote against its report and holds the counts below.
+
+| Code | Reason | Event | Channels | Trust |
+|---|---|---|---|---|
+| E1 | No tree: no wellhead instrument to read | Before the Christmas tree was installed, or after it was lifted | Wellhead pressure and temperature | failed |
+| E2 | No gauge: the downhole gauge wasn't connected | Before it was connected, or after its cable was cut | Downhole pressure and temperature | failed |
+| E3 | Annulus opened: no closed annulus left to measure | After the tubing hanger was pulled | Annulus pressure | failed |
+| E4 | Flow not booked: the well flowed with no hours booked | On the day | Hours on stream | suspect |
+
+| Id | Well and day | Event | The crew's record |
+|---|---|---|---|
+| W01 | F-14, 28 June 2008 | Tree installed | 18:00, `15_9_F_14_2008_06_29.xml`: "Lifted XMT though weather deck and placed onto spool pice on XMT deck." |
+| W02 | F-14, 29 June 2008 | Gauge connected | 09:15, `15_9_F_14_2008_06_30.xml`: "Hooked up DHPG to wellhead junction box." |
+| W03 | F-1 C, 4 December 2014 | Flow with no hours booked | 20:40, `15_9_F_1_C_2014_12_05.xml`: "Production opened up well for flowing." |
+| W04 | F-15 D, 12 July 2016 | Tree lifted | 03:45, `15_9_F_15_D_2016_07_13.xml`: "Lifted XT to moonpool" |
+| W05 | F-15 D, 12 July 2016 | Gauge cable cut | 07:00, `15_9_F_15_D_2016_07_13.xml`: "Cut control lines in multibowl." |
+| W06 | F-14, 1 August 2016 | Tree lifted | 06:30, `15_9_F_14_2016_08_02.xml`: "Lifted XT from XT-deck to moonpool." |
+| W07 | F-14, 1 August 2016 | Gauge cable cut | 11:00, `15_9_F_14_2016_08_02.xml`: "Cut control lines in multibowl." |
+| W08 | F-14, 3 August 2016 | Tubing hanger pulled | 11:15, `15_9_F_14_2016_08_04.xml`: "Released and pulled TH, 25 ton overpull." |
+| W09 | F-12, 16 August 2016 | Tree lifted | 15:15, `15_9_F_12_2016_08_17.xml`: "Lifted XMT to Moon pool" |
+| W10 | F-12, 18 August 2016 | Tubing hanger pulled | 04:30, `15_9_F_12_2016_08_19.xml`: "Pull tubing hanger free" |
+| W11 | F-12, 18 August 2016 | Gauge cable cut | 07:15, `15_9_F_12_2016_08_19.xml`: "Cut control lines." |
+| W12 | F-5, 31 August 2016 | Tree lifted | 03:30, `15_9_F_5_2016_09_01.xml`: "Lifted XT into moonpool and landed on skid." |
+
+F-5's annulus has no event: the reports don't say when its instrument stopped, and its 0.28 bar may be a true reading near zero.
+
+The 12 events cover 1,236 readings with a value. The rules alone flag 1,215 of them: 939 failed and 276 suspect. With the events, 1,235 are failed and 1 suspect, and 297 labels change:
+
+| Event's reason | Failed by the rules alone | Suspect | Valid |
+|---|---|---|---|
+| E1 no tree | 517 | 69 | 12 |
+| E2 no gauge | 422 | 140 | 0 |
+| E3 annulus opened | 0 | 67 | 8 |
+| E4 flow not booked | 0 | 0 | 1 |
+
+The 21 readings the rules alone leave valid: F-14's annulus from 4 to 10 August 2016 and F-12's on 19 August, the days after the tubing hanger was pulled and before R3's 14-day flat check can act; F-5's wellhead pressure from 1 to 3 September 2016, the same for its tree; F-5's wellhead temperature on 9 days from 1 to 17 September, a channel the flat check leaves out; and F-1 C's hours on 4 December 2014.

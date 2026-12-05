@@ -129,6 +129,8 @@ Each rule looks for one kind of data fault. They are grouped here by where the f
 
 Two findings from building them: R7 never flags a reading on its own in this file, since every one of its findings is also caught by R4 or R6. And a candidate R14, for a water cut that steps when a monthly allocation factor changes, found nothing and was dropped.
 
+An optional layer adds four more reasons, E1 to E4, from well events the crew recorded. It is off by default and described in [the events layer](#the-events-layer).
+
 ## 8. Checking the rules
 
 ### Four kinds of evidence
@@ -348,7 +350,43 @@ The other two contradictions could be fixed by feeding the reports to the rules.
 
 The planted-fault bench gave identical results again, and no item in either review sample changes group.
 
-With these two checks, the rules on the production file alone agree with 29 of the 30 readings checked against the crew's records. Seven of the 29 are cases that shaped a rule, so they don't count as independent support. The one left is F-1 C's unbooked hours on 4 December 2014, which nothing in the file can show. Feeding the reports to the rules, as an optional layer reported separately, is the next step: it would add what the file can't show, and set beside these results it would show what each source contributes.
+With these two checks, the rules on the production file alone agree with 29 of the 30 readings checked against the crew's records. Seven of the 29 are cases that shaped a rule, so they don't count as independent support. The one left is F-1 C's unbooked hours on 4 December 2014, which nothing in the file can show.
+
+### The events layer
+
+The rules read the production file alone. The events layer adds what the crew recorded and the file can't show, as a separate input with reasons of its own, so what each source contributes can be measured. `events/well_events.csv` holds 12 events from the reports, each with its report, the time and the crew's words, and a test checks each quote against its report.
+
+| Event | Wells and dates | Reason it adds | Readings it covers |
+|---|---|---|---|
+| Christmas tree installed | F-14, 28 June 2008 | E1 no tree: failed | Wellhead pressure and temperature on the days before |
+| Christmas tree lifted | F-15 D, F-14, F-12 and F-5, from 12 July to 31 August 2016 | E1 no tree: failed | Wellhead pressure and temperature on the days after |
+| Downhole gauge connected | F-14, 29 June 2008 | E2 no gauge: failed | Downhole pressure and temperature on the days before |
+| Gauge cable cut | F-15 D, F-14 and F-12, from 12 July to 18 August 2016 | E2 no gauge: failed | Downhole pressure and temperature on the days after |
+| Tubing hanger pulled | F-14 and F-12, 3 and 18 August 2016 | E3 annulus opened: failed | Annulus pressure on the days after |
+| Flow with no hours booked | F-1 C, 4 December 2014 | E4 flow not booked: suspect | Hours on stream that day |
+
+An event changes whole days only. The day it happened mixes readings from before and after it, so that day is left to the rules. F-5's annulus is left out: the reports don't say when its instrument stopped, and the 0.28 bar it reads may be right.
+
+`trust.build(events=True)` applies the layer, and `python -m surveillance.events` builds the table both ways and compares them. The 12 events cover 1,236 readings with a value. Here is how the rules labelled those readings at each step since the reports were first read:
+
+| Rules | Flagged | Left valid |
+|---|---|---|
+| As committed for round 2 (`87c77e2`), before the reports were read | 848 | 388 |
+| After R2's change, prompted by the records (`6c5aee5`) | 1,102 | 134 |
+| After the flat check and the isolated burst, from the file alone | 1,215 | 21 |
+| With the events layer | 1,236 | 0 |
+
+The rise from 848 to 1,215 isn't independent evidence, since the reports prompted each of those changes. It shows how far the production file alone can go once it is clear what to look for.
+
+With the events layer, 297 labels change, in three ways:
+
+- **The cause, on 276 readings the rules call suspect.** The rules can see that a reading looks wrong: flat for weeks, held, cold, or standing alone. The crew's record says why: the tree lifted, the cable cut, the hanger pulled, or the gauge not yet connected. These become failed.
+- **The first days after an event, on 20 readings the rules leave valid.** R3's flat check needs 14 days, so the days before a flat run is long enough go through: F-14's annulus for 7 days after its tubing hanger was pulled, F-12's for 1, and F-5's wellhead pressure for 3 days after its tree was lifted. F-5's wellhead temperature, 9 readings, is outside the flat check, which leaves temperatures out because they can hold steady on a flowing well.
+- **F-1 C's flow from 20:40 on 4 December 2014.** Its hours on stream, booked as zero, become suspect.
+
+Our reading of the comparison: once the right checks are in place, the production file alone flags nearly every reading the crew's records show had no instrument behind it. The records add two things the file can't: the cause, which turns suspect into failed, and the timing, which catches the first days before a pattern is long enough to see. So the rules can run on a field with no reports, and where reports exist, the layer adds them.
+
+The layer is off by default for two reasons. With it on, the reports become an input for the readings the events cover and stop being a test of them. And the table of events was made by hand, for 12 events that decide whether an instrument could read, so it is far from a full history of the wells. The default table, the planted faults and both review samples use the rules alone, so none of their results change.
 
 ## 9. Limits
 
@@ -358,6 +396,7 @@ With these two checks, the rules on the production file alone agree with 29 of t
 - R10 finds only large jumps, at steady instruments. R13 can't separate a gauge step from a real one while production is changing.
 - The blind review rests on two AI agents, with no engineer's labels yet, and R3's held temperatures on steady flow are still flagged where the agents mostly judged them usable.
 - The crew's records cover only the 466 days the rig worked on a well within the wells' records, about 3% of well-days, and show nothing of the recording system or the bookkeeping.
+- The events layer holds 12 events picked from the reports by hand. An event marks whole days, and the day it happened is left to the rules.
 
 ## 10. What comes next
 
@@ -367,5 +406,4 @@ With these two checks, the rules on the production file alone agree with 29 of t
 - Plot trusted shut-in downhole pressures over time for each well, as a view of reservoir pressure.
 - Look for abnormal behaviour using only trusted readings.
 - Rebuild F-12's downhole pressure after its gauge failed, from the readings that still work.
-- Add the well events from the reports, such as a tree lifted or a gauge cable cut, as an optional layer with its own reasons, reported beside the rules from the file alone.
 - Use the rest of the release: the reservoir model's PVT tables, for the dashboard's voidage figure, and its history of rates and pressures.

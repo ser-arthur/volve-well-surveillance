@@ -1,7 +1,7 @@
 import pandas as pd
 from helpers import flagged
 
-from surveillance import data, derived, trust
+from surveillance import data, derived, events, trust
 from surveillance.rules import REASONS
 
 CHANNELS = [*data.CHANNELS, *derived.DERIVED]
@@ -16,7 +16,7 @@ def test_one_row_per_well_day_and_channel(table, days):
 def test_every_label_and_reason_is_known(table):
     assert set(table["trust"]) <= set(trust.TRUST)
     codes = {c for r in table["reasons"] if r for c in r.split(",")}
-    assert codes == set(REASONS) - {"choke_range", "hours_range", "level_shift"}
+    assert codes == set(REASONS) - {"choke_range", "hours_range", "level_shift"} - events.EVENT_REASONS
     assert len(codes) == 19
 
 
