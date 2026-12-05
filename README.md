@@ -1,49 +1,28 @@
 # Volve Well Surveillance
 
-Which of the Volve field's daily well readings can be trusted, and why.
+Volve Well Surveillance is an open-source Python project for detecting anomalies in oil well data. It works on the daily production data from Equinor's Volve field, which Equinor released to the public in 2018.
 
-Volve is an oil field in the Norwegian North Sea, operated by Statoil, now Equinor. It produced from February 2008 to September 2016, and in 2018 Equinor released its data to the public. The daily production file has a row per well per day for seven wells: hours on stream, downhole and wellhead pressures and temperatures, the annulus pressure, the choke opening and the pressure drop across it, and the oil, gas and water booked to each well or the water injected into it.
+## The data
 
-An unusual number in that file has two possible explanations: the record is wrong, or the well changed. Both happen. F-12's downhole gauge failed in October 2010 and reported zero for the next six years. A gauge that worked for part of a day reports an average that counts the missing hours as zero. The file's tubing pressure drop, downhole minus wellhead pressure, depends on the downhole gauge, so after the failure it shows the wellhead pressure itself. And for much of the field's life, gas was booked to the wells by one field-wide ratio. Meanwhile the wells were shut in (closed at the wellhead), restarted and choked back (throttled at the valve that sets their rate), and those real changes can look like faults.
+Volve is an oil field in the Norwegian North Sea, operated by Statoil, now Equinor. It produced from February 2008 to September 2016 through seven wells: five producers, one water injector, and one well that injected water before it was turned to production.
 
-This project gives every reading two labels: what the well was doing that day, and whether the reading can be used, with the reasons. Nothing is deleted, and real well events stay usable, so a later step can look for abnormal behaviour in readings it can trust. [docs/how-it-works.md](docs/how-it-works.md) explains the reasoning from start to finish.
+The daily production file has a row for each well on each day. It records the hours the well was on stream, the pressures and temperatures from gauges downhole and at the wellhead, the annulus pressure, the choke setting and the pressure drop across it, and the oil, gas and water produced or the water injected.
 
-**Status:** first version, in progress. Thirteen rules, R1 to R13, are built and covered by tests. They have been checked three ways: against faults planted in clean stretches of the real data; by two rounds of blind review, in which two AI agents judged real readings without seeing the rules, once before the rules were changed in answer to the first round and once after; and against the daily drilling reports the crews wrote at the time. An optional events layer, off by default, adds four reasons of its own, E1 to E4, from well events in those reports.
+## What the project is for
 
-## The labels
+The project has two aims. The first is to find faults in the data itself: gauges that failed, stuck on one value or worked for only part of a day, a recording system that stopped, and volumes booked wrongly. The second is to detect changes in how the wells behave, such as a pressure falling faster than expected or water arriving early.
 
-A reading is one value for one well on one day, such as F-14's wellhead pressure on 3 March 2009. A channel is one kind of reading. There are 16: the file's 13, and 3 calculated from them, the oil rate while on stream, the water cut and the gas-oil ratio. A well's role is producer or water injector; F-5 injected water until April 2016 and then produced.
+## Finding faults in the data
 
-**Context**, one per well and day:
+### Why this comes first
 
-| Context | Meaning |
-|---|---|
-| `flowing` | Produced for the whole day |
-| `flowing_part` | Produced for part of the day |
-| `injecting` | Injected water for the whole day |
-| `injecting_part` | Injected water for part of the day |
-| `shut_in` | Zero hours on stream and no volume |
-| `before_start` | A row from before the well's first volume |
-| `empty_row` | A row with nothing recorded in it |
-| `no_row` | A date the file leaves out |
+A faulty reading can look like a change in the well. For example, when F-12's downhole gauge failed in October 2010, it reported zero for the next six years. A gauge that worked for part of a day reports an average that counts the missing hours as zero. A value calculated from a failed gauge looks like a real number: after F-12's failure, its tubing pressure drop, downhole minus wellhead pressure, shows the wellhead pressure itself.
 
-**Trust**, one per reading, from most usable to least:
+The reverse is also true. Wells are shut in, restarted and choked back, and those real changes can look like faults. So the checks have to find the faults without flagging the real changes, since the real changes are what the second aim looks for.
 
-| Trust | Meaning |
-|---|---|
-| `valid` | Passes every rule for its channel |
-| `allocated` | A volume booked with a field-wide ratio: right for field totals, and only an estimate for the well |
-| `suspect` | Probably wrong |
-| `from_failed_input` | Calculated from a reading that failed, is suspect or is missing |
-| `failed` | The instrument gave no reading. The file still holds a number there, usually a zero |
-| `missing` | No value recorded |
-| `not_fitted` | The well never reports this channel in its role, or a measured channel reads exactly zero on every day of the role |
+### The rules
 
-Every label from `allocated` to `failed` comes with the reasons that set it. Some valid readings carry a note, such as a reading taken before the well first produced.
-
-## The rules
-
-Each rule looks for one kind of data fault, and every flag it raises carries a reason code.
+To find faults in the data, thirteen rules were developed, each looking for one kind of fault:
 
 | Rule | What it finds |
 |---|---|
@@ -61,17 +40,96 @@ Each rule looks for one kind of data fault, and every flag it raises carries a r
 | R12 Allocated gas | Gas booked with one ratio shared across wells |
 | R13 Level shift | A downhole gauge back from an outage reading several bar off |
 
-Two of them find nothing on their own in this file: every R7 finding is also caught by R4 or R6, and R13 finds no shift, though it catches planted ones. E1 to E4 are the reasons the optional events layer adds: no tree at the wellhead, no downhole gauge connected, the annulus opened, and flow with no hours booked. [docs/rules.md](docs/rules.md) has each rule's thresholds, counts, reason codes and tests.
+[docs/rules.md](docs/rules.md) has each rule's thresholds, what it finds in the file, and its tests.
 
-## How well the rules work
+### Labelling each reading
 
-**Planted faults.** We copied the data, planted faults of seven kinds in stretches where every reading was usable, and ran the rules on each copy: 93 to 97 plants of each of six kinds, and 9 field-wide holds. Every gauge hold, dropout, part-day outage, zero-hours day and field-wide hold was caught, all but two by the rule meant for it. R13 caught 70 of 96 gauge shifts after an outage. Most of the ones it missed came with a change in choke or oil rate, where a real step can't be told from a gauge step, and the rest had too few steady days to compare. R10 caught 37 of 97 water spikes, all of them among the 44 that took the day's water past five times the well's usual, the line R10 acts on. About 40,000 untouched readings were checked for each kind, and across all seven kinds the rules flagged 6 of them by mistake. [docs/rules.md](docs/rules.md#planted-faults) has the details.
+A reading is one value for one well on one day, such as F-14's wellhead pressure on 3 March 2009. Every reading in the file is given two labels, and the reasons behind them:
 
-**Blind review.** Two AI agents, each briefed as a petroleum engineer and each running on a different language model, judged a sample of real readings, flagged and unflagged, without seeing the rules. They judged the rules whose findings need judgement: R2 at the wellhead, R3, R4, R5, R6, R9, R10 and R11. The other rules' findings follow from the data with certainty, such as a downhole pressure of zero, and weren't sampled. In the first round, of 200 readings, the agents found that R5 and two of R9's checks mostly flagged readings that were right, and drew attention to the injectors' choke pressure drop, zero on every day and labelled valid. The rules were changed in answer, and cold downhole readings while fluid was pumped into a shut-in well, as in the 2016 well kills, became a note. The changed rules were scored again on 177 fresh readings. Weighted by how often each judged rule fires, Agent A confirmed 72% of those rules' flags in the first round and 82% in the second, and Agent B 55% and 67%. Part of the rise comes from R5 becoming a note. Neither agent called any of the second round's 80 unflagged readings a fault. R3's held temperatures on steady flow are now the weakest point. The two agents agreed on data fault or not for 91% of the items both could decide, and no engineer has checked their labels yet. [docs/how-it-works.md](docs/how-it-works.md#blind-review) has both rounds, the changes and the limits of a review by agents.
+- **Context:** what the well was doing that day, such as flowing or shut in.
+- **Trust:** whether the reading can be used, from `valid` to `failed`.
+- **Reasons:** the rule findings that set the trust label, such as `failed_gauge`.
 
-**The crew's records.** Equinor's release also holds the daily drilling reports, written by the crew for every day a rig worked on a well. We read them only after the second review round was recorded in this repository's history, so the reading made from the production file was on record first. They confirm the rules at almost every point they reach: the 2016 well kills, when seawater was pumped down F-15 D and F-14 to stop them flowing before they were plugged for good; the downhole gauge cables cut after the kills; F-14's gauge coming into service in 2008; R9's flags on a morning of flow with no volume booked; and the day's context on every day of well work read in full, except one. They also showed that most of the zero wellhead pressures R2 had stopped flagging after the first round were no reading at all, so R2 flags them again. And they contradicted the rules in three places. Two are now caught by checks that read only the production file: a downhole reading on F-14 a month before its gauge was installed, as a few days of readings standing alone, and six weeks of wellhead pressure on F-14 after its Christmas tree, the valves and gauges on top of the well, was lifted off, as a pressure that stays flat for weeks. The strongest evidence came next. That flat check found four more flat runs that nobody had pointed it at, all after the wells were plugged, and the reports confirm three of them: there was nothing left to measure. The third contradiction, three hours of flow on F-1 C with none booked, leaves nothing in the production file to find. [docs/how-it-works.md](docs/how-it-works.md#the-crews-records) has the details.
+This is how a few readings look in the labelled table:
 
-**The events layer.** The optional events layer adds 12 well events from the reports, such as a tree lifted or a gauge cable cut, as a separate input with reasons of its own, and reports what that adds. The events cover 1,236 readings. The rules, reading only the production file, flag 1,215 of them, up from 848 before the reports were read. The reports prompted those changes, so the rise is no independent evidence; it shows how far the production file can go once it is clear what to look for. For the 276 of those readings the rules call suspect, the rules could see that something was wrong, and the crew's records say what: with the events, they become failed. The events also flag 21 more: 11 pressures in the first days after the tubing was pulled or a tree lifted, before a flat run is long enough to see; 9 of F-5's wellhead temperatures after its tree was lifted; and F-1 C's unbooked flow. [docs/how-it-works.md](docs/how-it-works.md#9-the-events-layer) has the comparison.
+| Well | Date | Reading | Value | Context | Trust | Reasons |
+|---|---|---|---|---|---|---|
+| F-12 | 16 March 2009 | Downhole pressure | 290.4 bar | `flowing_part` | `valid` | |
+| F-12 | 1 January 2011 | Downhole pressure | 0.0 bar | `flowing` | `failed` | `failed_gauge` |
+| F-12 | 1 January 2011 | Tubing pressure drop | 52.8 bar | `flowing` | `from_failed_input` | `from_failed_input` |
+| F-12 | 1 January 2011 | Gas | 213,709 Sm³ | `flowing` | `allocated` | `allocated_gas` |
+| F-14 | 20 August 2016 | Wellhead pressure | 10.9 bar | `shut_in` | `suspect` | `flat_value` |
+
+By January 2011, F-12's downhole gauge had failed, so its zero is `failed`, and the tubing pressure drop worked out from it is `from_failed_input`. Its gas that day was booked with a ratio shared with other wells, so it is `allocated`. F-14's wellhead pressure in August 2016 stayed flat for weeks after the equipment at the top of the well had been removed, so it is `suspect`.
+
+The context labels are:
+
+| Context | Meaning |
+|---|---|
+| `flowing` | Produced for the whole day |
+| `flowing_part` | Produced for part of the day |
+| `injecting` | Injected water for the whole day |
+| `injecting_part` | Injected water for part of the day |
+| `shut_in` | Zero hours on stream and no volume |
+| `before_start` | A row from before the well's first volume |
+| `empty_row` | A row with nothing recorded in it |
+| `no_row` | A date the file leaves out |
+
+The trust labels, from most usable to least, are:
+
+| Trust | Meaning |
+|---|---|
+| `valid` | Passes every rule |
+| `allocated` | A volume booked with a field-wide ratio: right for field totals, and only an estimate for the well |
+| `suspect` | Probably wrong |
+| `from_failed_input` | Calculated from a reading that failed, is suspect or is missing |
+| `failed` | The instrument gave no reading. The file still holds a number there, usually a zero |
+| `missing` | No value recorded |
+| `not_fitted` | The well has no such instrument, or the channel reads exactly zero for the whole time the well is a producer or an injector |
+
+No reading is deleted. A reading that can't be used stays in the table, with its trust label and the reasons for it. A real change in a well, such as a shut-in or a restart, keeps the label `valid`.
+
+### Validating the rules
+
+The rules were written from our own reading of the data, so on their own they only show what we expected to find. To show that they find real faults, and leave real changes in the wells alone, they were validated in three ways. Each covers a gap in the one before.
+
+**1. Planted faults.** We copied the data and edited the copy, adding faults on purpose in stretches where every reading was usable. Each kind of fault matches a rule, such as a gauge repeating one reading for days, or reading zero for a day. Six kinds were planted about 95 times each. The seventh, a day when every well repeats the day before's readings because the recording system stopped, was planted 9 times. The rules were then run on the edited copy.
+
+- Every planted fault of five kinds was caught.
+- R13 caught 70 of 96 gauges coming back from an outage several bar off. Most of those it missed came with a change in choke or rate, where a real change looks the same.
+- R10 only acts on a day's water more than five times the usual. 44 of the 97 added volumes were that large, and it caught 37 of them.
+- About 40,000 readings the edits didn't touch were checked for each kind of fault. Across all seven kinds, the rules flagged 6 of them by mistake.
+
+**2. Blind review.** Two AI agents, each briefed as a petroleum engineer, judged real readings without seeing the rules. Each labelled 200 readings in a first round. The rules were then changed in answer, and each agent labelled 177 new readings in a second round. Only the rules whose flags need judgement were reviewed: R2 at the wellhead, R3, R4, R5, R6, R9, R10 and R11. The others find things that are certain, such as a downhole pressure of zero.
+
+- Both agents confirmed every flag from R4, R10 and R11, in both rounds.
+- In the first round, they showed that R5 and two of R9's checks mostly flagged readings that were right. They also pointed out the injectors' choke pressure drop, which reads zero every day. All of these led to changes in the rules.
+- In the second round, neither agent found a fault among the 80 readings the rules left unflagged.
+- R3 is the weakest rule. The agents didn't confirm a third or more of its flags, mostly downhole temperatures holding steady while the well flowed.
+- The agents disagreed mainly on one question: whether a zero wellhead temperature is a fault, or the file's way of recording no reading.
+
+The agents' labels haven't been checked by an engineer yet.
+
+**3. The crew's records.** Equinor's daily drilling reports, written by the crew on each of the 466 days a rig worked on a well, were compared with the labels. They were read only after the second review round.
+
+- The reports agree with the labels on almost every reading and day checked against them.
+- They disagree in three places. Two of these led to new checks inside existing rules: R1 now flags a few days of readings standing alone, and R3 a pressure that stays flat for weeks. Both checks use only the production file, and both now catch their case.
+- Beyond the case that led to it, the flat-pressure check found four more flat stretches, and the reports confirm three of them as faults.
+- The third disagreement, a few hours of flow with no hours booked, leaves nothing in the production file to find.
+
+[docs/how-it-works.md](docs/how-it-works.md#8-checking-the-rules) has each validation in full, the changes it led to, and its limits.
+
+### The events layer
+
+An optional layer, off by default, adds 12 well events taken from the drilling reports, such as a Christmas tree lifted off a well or a gauge cable cut. These events cover 1,236 readings. Using the production file alone, the rules flag 1,215 of them. Before the reports were read, they flagged 848; the reports prompted the changes that closed most of the gap.
+
+For 276 of the flagged readings, the rules can only say that the reading looks wrong, and they label it `suspect`. The events say what happened, such as the gauge's cable being cut, so with the events those readings become `failed`.
+
+The events also flag 21 readings the rules leave valid. Twenty of them fall in the days just after a tree was lifted or the tubing pulled. The flat-pressure check needs 14 days of flat readings before it acts, and it doesn't look at temperatures, so it misses them. The last is a day when F-1 C flowed with no hours booked. [docs/how-it-works.md](docs/how-it-works.md#9-the-events-layer) has the comparison.
+
+## Detecting changes in well behaviour
+
+> Placeholder for the second aim: what counts as a change in behaviour, how it is detected in the readings labelled `valid`, and the results.
 
 ## Run it
 
@@ -87,11 +145,14 @@ pytest
 
 `python -m surveillance` writes the labelled table to `output/trust.parquet`, one row per well, day and reading, and prints a count of readings by channel and trust.
 
-`python -m surveillance.faults` plants faults in clean stretches of the data and scores the rules on them. It takes a few minutes and writes its results to `output/`.
-
-`python -m surveillance.review page` writes the blind review page to `output/blind_review.html`, for the sample in `review/sample.csv`. `python -m surveillance.review score labels.csv [sample.csv]` scores labels saved from that page, or the agents' labels in `review/`, against the first sample or the one given. `python -m surveillance.agent_review` writes the batch files for the agents and collects their answers. It doesn't run the agents: they are given the batch files, and their replies are saved for it to collect.
-
-`python -m surveillance.records` reads the drilling reports in `data/drilling_reports/` and counts them by the day's context. `python -m surveillance.events` builds the table with the well events in `events/well_events.csv` and without them, and prints what changes.
+| Command | What it does |
+|---|---|
+| `python -m surveillance.faults` | Plants faults in clean stretches of the data and scores the rules on them, writing the results to `output/`. It takes a few minutes |
+| `python -m surveillance.review page` | Writes the blind review page to `output/blind_review.html` |
+| `python -m surveillance.review score labels.csv [sample.csv]` | Scores a set of review labels against a sample |
+| `python -m surveillance.agent_review` | Writes the batch files for the review agents and collects their answers. It doesn't run the agents |
+| `python -m surveillance.records` | Reads the drilling reports and counts them by the day's context |
+| `python -m surveillance.events` | Builds the table with and without the events layer, and prints what changes |
 
 ## Data and licence
 
