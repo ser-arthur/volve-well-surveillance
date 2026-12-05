@@ -1,4 +1,4 @@
-"""Rules R10 to R13. Counts were first found by a separate route from the raw sheet."""
+"""Rules R10 to R13."""
 
 import pandas as pd
 from helpers import flagged, keys

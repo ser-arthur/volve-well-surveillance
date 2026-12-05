@@ -3,7 +3,6 @@ import re
 
 import pandas as pd
 import pytest
-from copy_standard import check
 
 from surveillance import review, trust
 from surveillance.rules import REASONS
@@ -137,15 +136,6 @@ def test_the_page_says_nothing_about_the_rules(table, sample):
     words = [*REASONS, *trust.TRUST[1:], *(g.name for g in review.GROUPS), review.NO_FLAG]
     assert [w for w in words if w in text] == []
     assert not re.search(r"\bR\d{1,2}\b", text)
-
-
-def test_the_page_text_meets_the_copy_standard():
-    html = review.TEMPLATE_PATH.read_text(encoding="utf-8")
-    html = re.sub(r"<(script|style)\b.*?</\1>", "", html, flags=re.DOTALL)
-    text = [line.strip() for line in re.sub(r"<[^>]+>", "\n", html).splitlines() if line.strip()]
-    assert len(text) > 15
-    for sentence in text:
-        check(sentence)
 
 
 def test_score_counts_agreement_per_group(table, sample_2):

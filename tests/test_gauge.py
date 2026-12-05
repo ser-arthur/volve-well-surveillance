@@ -1,4 +1,4 @@
-"""Rules R1 to R6. Every count here was first found by a separate route from the raw sheet."""
+"""Rules R1 to R6."""
 
 import pandas as pd
 import pytest

@@ -1,6 +1,6 @@
 # Rule register
 
-Each rule, what it checks, what it finds in the Volve file, the reason codes it gives and the tests that hold it. Counts are well-days for one channel, which is the same as readings, unless stated otherwise. Every count was first worked out a second way, with separate code reading the raw spreadsheet, before it went into a test. Test names ending in `*` stand for every test in that file whose name starts that way.
+Each rule, what it checks, what it finds in the Volve file, the reason codes it gives and the tests that hold it. Counts are well-days for one channel, which is the same as readings, unless stated otherwise. Test names ending in `*` stand for every test in that file whose name starts that way.
 
 ## The rules
 
