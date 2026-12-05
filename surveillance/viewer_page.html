@@ -1,0 +1,1142 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volve Well Surveillance: reading viewer</title>
+<meta name="description" content="Every daily reading from the seven wells of Equinor's Volve field, labelled by what the well was doing and whether the reading can be trusted.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f6f8f9;
+  --raise: #ffffff;
+  --ink: #0f2a3a;
+  --ink-2: #536673;
+  --ink-3: #8797a1;
+  --hair: #dbe2e6;
+  --axis: #b6c2c9;
+  --line: #2f4a5b;
+  --focus: #1f6fd1;
+  --t-valid: #cbd7de;
+  --t-allocated: #6a4ce2;
+  --t-suspect: #e39d00;
+  --t-failed: #dc3c3d;
+  --t-missing: #e8edf0;
+  --t-notfitted: #c3ccd2;
+  --ctx-on: #2f566a;
+  --ctx-part: #8daebd;
+  --ctx-off: #dbe4e8;
+  --shade: rgba(246, 248, 249, 0.72);
+  --tip: #0f2a3a;
+  --tip-ink: #f2f6f8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0f1418;
+    --raise: #151c21;
+    --ink: #e4ebef;
+    --ink-2: #93a4ae;
+    --ink-3: #64747e;
+    --hair: #243039;
+    --axis: #3a4852;
+    --line: #a9bcc7;
+    --focus: #6aa8f2;
+    --t-valid: #34444f;
+    --t-allocated: #8b7bea;
+    --t-suspect: #cb9007;
+    --t-failed: #d93b44;
+    --t-missing: #192127;
+    --t-notfitted: #4a5761;
+    --ctx-on: #7fa9be;
+    --ctx-part: #3f6476;
+    --ctx-off: #1f2a31;
+    --shade: rgba(15, 20, 24, 0.74);
+    --tip: #e4ebef;
+    --tip-ink: #0f1418;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0f1418;
+  --raise: #151c21;
+  --ink: #e4ebef;
+  --ink-2: #93a4ae;
+  --ink-3: #64747e;
+  --hair: #243039;
+  --axis: #3a4852;
+  --line: #a9bcc7;
+  --focus: #6aa8f2;
+  --t-valid: #34444f;
+  --t-allocated: #8b7bea;
+  --t-suspect: #cb9007;
+  --t-failed: #d93b44;
+  --t-missing: #192127;
+  --t-notfitted: #4a5761;
+  --ctx-on: #7fa9be;
+  --ctx-part: #3f6476;
+  --ctx-off: #1f2a31;
+  --shade: rgba(15, 20, 24, 0.74);
+  --tip: #e4ebef;
+  --tip-ink: #0f1418;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 28px; }
+
+/* Masthead */
+.masthead { padding-top: 40px; padding-bottom: 28px; }
+.title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+h1 { font-size: 34px; line-height: 1.1; letter-spacing: -0.015em; font-weight: 700; margin: 0; }
+.lead { max-width: 62ch; color: var(--ink-2); font-size: 17px; margin: 12px 0 0; }
+.theme-btn { background: none; border: 1px solid var(--hair); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.theme-btn:hover { color: var(--ink); border-color: var(--axis); }
+
+.field { margin-top: 30px; }
+.field-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.field-count { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.field-label { color: var(--ink-2); }
+.bar { display: flex; gap: 2px; height: 14px; }
+.bar span { display: block; height: 100%; min-width: 3px; }
+.bar span:first-child { border-radius: 4px 0 0 4px; }
+.bar span:last-child { border-radius: 0 4px 4px 0; }
+.legend { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13.5px; color: var(--ink-2); }
+.legend li { display: flex; align-items: center; gap: 7px; }
+.legend b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sw { width: 11px; height: 11px; border-radius: 3px; flex: none; display: inline-block; }
+.sw-stripe { background-image: repeating-linear-gradient(135deg, var(--t-failed) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px var(--t-failed); }
+.sw-nf { background-image: repeating-linear-gradient(135deg, var(--t-notfitted) 0 1.5px, transparent 1.5px 4px); box-shadow: inset 0 0 0 1px var(--t-notfitted); }
+
+/* Controls */
+.controls { display: grid; gap: 16px; padding-bottom: 6px; }
+.controls::before { content: ""; display: block; border-top: 1px solid var(--hair); margin-bottom: 6px; }
+.row-label { font-size: 13px; color: var(--ink-2); margin: 0 0 8px; }
+.wells { display: flex; flex-wrap: wrap; gap: 8px; }
+.well-btn { background: var(--raise); border: 1px solid var(--hair); border-radius: 10px; padding: 9px 12px 10px; cursor: pointer; min-width: 104px; text-align: left; }
+.well-btn:hover { border-color: var(--axis); }
+.well-btn[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.well-btn strong { display: block; font-size: 15px; font-weight: 600; }
+.well-btn .bar { height: 5px; gap: 1px; margin-top: 7px; width: 80px; }
+.well-btn .bar span { min-width: 1px; }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; }
+.ex-btn { background: none; border: 1px dashed var(--axis); border-radius: 999px; padding: 5px 13px; cursor: pointer; font-size: 13.5px; color: var(--ink); }
+.ex-btn:hover { border-style: solid; }
+
+/* Well section */
+.well-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 24px; padding-top: 26px; padding-bottom: 12px; }
+.well-head h2 { font-size: 24px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+.well-head p { margin: 2px 0 0; color: var(--ink-2); }
+.switch { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; font-size: 14px; color: var(--ink-2); user-select: none; }
+.switch input { appearance: none; width: 34px; height: 20px; border-radius: 999px; background: var(--hair); position: relative; margin: 0; cursor: pointer; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--raise); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+.switch input:checked { background: var(--ink); }
+.switch input:checked::after { transform: translateX(14px); }
+.switch:hover { color: var(--ink); }
+
+.map-grid { display: grid; grid-template-columns: 178px minmax(0, 1fr); gap: 0 12px; }
+.map-labels { position: relative; }
+.map-label { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: flex-end; text-align: right; background: none; border: 0; padding: 0 2px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-label:hover { color: var(--ink); }
+.map-label[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.map-label.ctx { cursor: default; font-size: 11.5px; color: var(--ink-3); }
+.map-wrap { position: relative; }
+canvas { display: block; }
+#map { width: 100%; cursor: crosshair; touch-action: pan-y; }
+.axis { position: relative; height: 20px; font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.axis span { position: absolute; top: 3px; transform: translateX(-50%); white-space: nowrap; }
+.hint { color: var(--ink-3); font-size: 13px; margin: 6px 0 0 190px; }
+
+/* Focus: chart and detail */
+.focus { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; padding: 26px 0 40px; border-top: 1px solid var(--hair); margin-top: 22px; }
+.chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.chart-head h3 { margin: 0; font-size: 18px; font-weight: 600; }
+.chart-head h3 span { color: var(--ink-2); font-weight: 400; }
+.chart-actions { display: flex; gap: 8px; }
+.ghost { background: none; border: 1px solid var(--hair); border-radius: 8px; padding: 4px 10px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.ghost:hover { color: var(--ink); border-color: var(--axis); }
+.ghost[disabled] { opacity: .45; cursor: default; }
+.chart-wrap { position: relative; }
+#chart { width: 100%; height: 320px; cursor: crosshair; touch-action: pan-y; }
+.chart-note { font-size: 13px; color: var(--ink-3); margin: 6px 0 0; }
+.tip { position: absolute; pointer-events: none; background: var(--tip); color: var(--tip-ink); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; line-height: 1.35; max-width: 240px; z-index: 5; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.tip strong { font-size: 14px; display: block; font-variant-numeric: tabular-nums; }
+.tip .k { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+
+.flagged { margin-top: 18px; }
+.flagged summary { cursor: pointer; color: var(--ink-2); font-size: 14px; }
+.flagged summary:hover { color: var(--ink); }
+.flagged ol { list-style: none; padding: 0; margin: 10px 0 0; max-height: 260px; overflow: auto; border-top: 1px solid var(--hair); }
+.flagged li button { width: 100%; display: grid; grid-template-columns: 130px 140px minmax(0, 1fr); gap: 10px; align-items: center; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--hair); padding: 7px 2px; font-size: 13px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.flagged li button:hover { background: var(--raise); }
+.flagged .why { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.detail { border-left: 1px solid var(--hair); padding-left: 26px; min-height: 320px; }
+.detail .empty { color: var(--ink-3); margin-top: 6px; }
+.d-date { color: var(--ink-2); margin: 0; font-size: 14px; }
+.d-title { margin: 4px 0 0; font-size: 18px; font-weight: 600; }
+.d-value { font-size: 34px; font-weight: 600; letter-spacing: -0.015em; margin: 6px 0 14px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.d-value small { font-size: 15px; color: var(--ink-2); font-weight: 400; margin-left: 4px; }
+.d-block { border-top: 1px solid var(--hair); padding: 12px 0; }
+.d-block h4 { margin: 0 0 6px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.d-block p { margin: 0; }
+.badge { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.badge .sw { width: 12px; height: 12px; }
+.meaning { color: var(--ink-2); font-size: 14px; margin-top: 3px !important; }
+.reason { margin: 0 0 10px; }
+.reason:last-child { margin-bottom: 0; }
+.reason .code { font-weight: 600; }
+.reason p { color: var(--ink-2); font-size: 14px; margin-top: 2px; }
+.quote { margin: 6px 0 0; padding: 8px 0 8px 12px; border-left: 3px solid var(--axis); font-size: 14px; }
+.quote cite { display: block; font-style: normal; color: var(--ink-3); font-size: 12.5px; margin-top: 4px; }
+.others { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 13px; }
+.others button { background: none; border: 0; padding: 2px 0; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 7px; color: var(--ink-2); }
+.others button:hover { color: var(--ink); }
+.others button[aria-current="true"] { color: var(--ink); font-weight: 600; }
+.others span.v { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+
+footer { padding-top: 22px; padding-bottom: 40px; color: var(--ink-3); font-size: 13px; }
+footer::before { content: ""; display: block; border-top: 1px solid var(--hair); margin-bottom: 22px; }
+footer a { color: var(--ink-2); }
+
+@media (max-width: 900px) {
+  .focus { grid-template-columns: minmax(0, 1fr); }
+  .detail { border-left: 0; padding-left: 0; border-top: 1px solid var(--hair); padding-top: 18px; min-height: 0; }
+}
+@media (max-width: 640px) {
+  .wrap { padding: 0 16px; }
+  h1 { font-size: 27px; }
+  .lead { font-size: 16px; }
+  .map-grid { grid-template-columns: 104px minmax(0, 1fr); gap: 0 8px; }
+  .map-label { font-size: 11px; }
+  .hint { margin-left: 0; }
+  #chart { height: 260px; }
+  .flagged li button { grid-template-columns: 96px 1fr; }
+  .flagged .why { grid-column: 1 / -1; }
+}
+.coarse { display: none; }
+@media (pointer: coarse) { .fine { display: none; } .coarse { display: inline; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="wrap masthead">
+  <div class="title-row">
+    <h1>Volve Well Surveillance</h1>
+    <button class="theme-btn" id="theme" type="button">Dark mode</button>
+  </div>
+  <p class="lead">Every daily reading from the seven wells of Equinor's Volve field, labelled by what the well was doing and whether the reading can be trusted. Pick a well, then click any reading to see why it has its label.</p>
+  <section class="field" aria-label="All readings by trust">
+    <div class="field-head"><span class="field-count" id="field-count"></span><span class="field-label">readings with a value, by trust</span></div>
+    <div class="bar" id="field-bar" role="img"></div>
+    <ul class="legend" id="legend"></ul>
+  </section>
+</header>
+
+<nav class="wrap controls" aria-label="Wells and examples">
+  <div>
+    <p class="row-label">Wells</p>
+    <div class="wells" id="wells"></div>
+  </div>
+  <div>
+    <p class="row-label">Or start with an example</p>
+    <div class="examples" id="examples"></div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="well-head">
+    <div>
+      <h2 id="well-name"></h2>
+      <p id="well-role"></p>
+    </div>
+    <label class="switch"><input type="checkbox" id="events-toggle"> Add the crew's events from the drilling reports</label>
+  </section>
+
+  <section aria-label="Every reading of the well over time">
+    <div class="map-grid">
+      <div class="map-labels" id="map-labels"></div>
+      <div class="map-wrap">
+        <canvas id="map" aria-label="Map of every reading of the well over time, coloured by trust"></canvas>
+        <div class="axis" id="map-axis"></div>
+        <div class="tip" id="map-tip" hidden></div>
+      </div>
+    </div>
+    <p class="hint">Each row is one reading and each thin column one day. <span class="fine">Drag across the map to zoom the chart, or click to open a reading.</span><span class="coarse">Tap to open a reading.</span></p>
+  </section>
+
+  <section class="focus">
+    <div>
+      <div class="chart-head">
+        <h3 id="chart-title"></h3>
+        <div class="chart-actions">
+          <button class="ghost" id="zoom-in" type="button">Zoom in</button>
+          <button class="ghost" id="zoom-out" type="button">Whole record</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="chart" tabindex="0" aria-label="Chart of the selected reading over time"></canvas>
+        <div class="tip" id="chart-tip" hidden></div>
+      </div>
+      <p class="chart-note"><span class="fine">Drag across the chart to zoom. Click a point, or use the arrow keys, to open a reading.</span><span class="coarse">Tap a point to open a reading, and use Zoom in for a closer look.</span></p>
+      <details class="flagged">
+        <summary id="flagged-summary"></summary>
+        <ol id="flagged-list"></ol>
+      </details>
+    </div>
+    <aside class="detail" id="detail" aria-live="polite"></aside>
+  </section>
+</main>
+
+<footer class="wrap">
+  Data from the Volve field, made available by Equinor and the Volve licence partners under the Equinor Open Data Licence.
+  The labels come from the rules in <a href="https://github.com/ser-arthur/volve-well-surveillance">ser-arthur/volve-well-surveillance</a>.
+</footer>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function () {
+  "use strict";
+  const D = JSON.parse(document.getElementById("data").textContent);
+  const DAY = 86400000;
+
+  const TRUST_LABEL = {
+    valid: "Valid", allocated: "Allocated", suspect: "Suspect", from_failed_input: "From a failed input",
+    failed: "Failed", missing: "Missing", not_fitted: "Not fitted"
+  };
+  const TRUST_MEANING = {
+    valid: "Passes every rule.",
+    allocated: "A volume booked with a field-wide ratio: right for field totals, and only an estimate for the well.",
+    suspect: "Probably wrong.",
+    from_failed_input: "Calculated from a reading that failed, is suspect or is missing.",
+    failed: "The instrument gave no reading. The file still holds a number here.",
+    missing: "No value was recorded.",
+    not_fitted: "The well has no working instrument for this reading in its role."
+  };
+  const CONTEXT_LABEL = {
+    flowing: "Flowing all day", flowing_part: "Flowing for part of the day", injecting: "Injecting all day",
+    injecting_part: "Injecting for part of the day", shut_in: "Shut in", before_start: "Before its first volume",
+    empty_row: "Nothing recorded that day", no_row: "No row in the file"
+  };
+  // Least to most severe, for picking what a map column shows when it holds several days.
+  const SEVERITY = { not_fitted: 0, missing: 1, valid: 2, allocated: 3, suspect: 4, from_failed_input: 5, failed: 6 };
+  const FIELD_ORDER = ["valid", "allocated", "suspect", "from_failed_input", "failed", "not_fitted"];
+
+  const wellByName = Object.fromEntries(D.wells.map(w => [w.name, w]));
+  const fmtDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const fmtShort = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const fmtLong = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+  const state = { well: null, channel: null, lo: 0, hi: 0, sel: null, events: false };
+  let colors = {};
+  let patterns = {};
+
+  // ---------- helpers ----------
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const dateOf = (well, i) => new Date(Date.parse(well.start + "T00:00:00Z") + i * DAY);
+  const dayOf = (well, iso) => Math.round((Date.parse(iso + "T00:00:00Z") - Date.parse(well.start + "T00:00:00Z")) / DAY);
+  const iso = d => d.toISOString().slice(0, 10);
+  const meta = key => D.channels[key];
+  function fmtValue(v, key) {
+    if (v == null) return "No value";
+    const m = meta(key);
+    return v.toLocaleString("en-GB", { minimumFractionDigits: m.decimals, maximumFractionDigits: m.decimals });
+  }
+  function swatch(trust) {
+    const s = el("span", "sw");
+    if (trust === "from_failed_input") s.classList.add("sw-stripe");
+    else if (trust === "not_fitted") s.classList.add("sw-nf");
+    else s.style.background = "var(--t-" + (trust === "not_fitted" ? "notfitted" : trust) + ")";
+    return s;
+  }
+
+  function readColors() {
+    colors = {
+      valid: css("--t-valid"), allocated: css("--t-allocated"), suspect: css("--t-suspect"), failed: css("--t-failed"),
+      missing: css("--t-missing"), not_fitted: css("--t-notfitted"), page: css("--page"), ink: css("--ink"),
+      ink2: css("--ink-2"), ink3: css("--ink-3"), hair: css("--hair"), axis: css("--axis"), line: css("--line"),
+      shade: css("--shade"), ctxOn: css("--ctx-on"), ctxPart: css("--ctx-part"), ctxOff: css("--ctx-off"), raise: css("--raise")
+    };
+  }
+  function makePattern(ctx, color, bg, width) {
+    const dpr = window.devicePixelRatio || 1;
+    const size = 5;
+    const c = document.createElement("canvas");
+    c.width = c.height = Math.round(size * dpr);
+    const g = c.getContext("2d");
+    g.scale(dpr, dpr);
+    g.fillStyle = bg; g.fillRect(0, 0, size, size);
+    g.strokeStyle = color; g.lineWidth = width;
+    g.beginPath();
+    for (let o = -size; o <= size * 2; o += size) { g.moveTo(o, size); g.lineTo(o + size, 0); }
+    g.stroke();
+    const p = ctx.createPattern(c, "repeat");
+    if (p.setTransform) p.setTransform(new DOMMatrix().scale(1 / dpr));
+    return p;
+  }
+  function fillFor(ctx, trust) {
+    if (trust === "from_failed_input") return patterns.ffi || (patterns.ffi = makePattern(ctx, colors.failed, colors.page, 1.6));
+    if (trust === "not_fitted") return patterns.nf || (patterns.nf = makePattern(ctx, colors.not_fitted, colors.page, 1.1));
+    return colors[trust];
+  }
+
+  // ---------- the trust and reasons of a reading, with or without the events layer ----------
+  const diffCache = {};
+  function diffFor(well) {
+    if (!diffCache[well.name]) {
+      const m = new Map();
+      for (const [ch, d, t, r] of well.events_diff) m.set(ch + "|" + d, [t, r]);
+      diffCache[well.name] = m;
+    }
+    return diffCache[well.name];
+  }
+  function reading(well, ch, d) {
+    const c = well.channels[ch];
+    let t = +c.t[d], r = c.r[d];
+    if (state.events) {
+      const hit = diffFor(well).get(ch + "|" + d);
+      if (hit) { t = hit[0]; r = hit[1]; }
+    }
+    const reasons = D.reason_sets[r];
+    return { value: c.v[d], trust: D.trust[t], reasons: reasons ? reasons.split(",") : [] };
+  }
+  const severityCache = {};
+  function severities(well, ch) {
+    const key = well.name + "|" + ch + "|" + state.events;
+    if (!severityCache[key]) {
+      const n = well.days, out = new Int8Array(n);
+      for (let d = 0; d < n; d++) out[d] = SEVERITY[reading(well, ch, d).trust];
+      severityCache[key] = out;
+    }
+    return severityCache[key];
+  }
+  const SHORT = {
+    hours: "Hours", dhp: "Downhole press.", dht: "Downhole temp.", whp: "Wellhead press.", wht: "Wellhead temp.",
+    annulus: "Annulus", choke: "Choke", dp_choke: "Choke drop", dp_tubing: "Tubing drop", oil: "Oil", gas: "Gas",
+    water: "Water", wi: "Water injected", oil_rate: "Oil rate", water_cut: "Water cut", gor: "Gas-oil ratio"
+  };
+  const BY_SEVERITY = Object.fromEntries(Object.entries(SEVERITY).map(([k, v]) => [v, k]));
+
+  // ---------- field summary ----------
+  function bar(container, summary) {
+    container.textContent = "";
+    const total = FIELD_ORDER.reduce((s, t) => s + (summary[t] || 0), 0);
+    for (const t of FIELD_ORDER) {
+      const n = summary[t] || 0;
+      if (!n) continue;
+      const s = el("span");
+      s.style.flex = String(n / total);
+      if (t === "from_failed_input") s.style.backgroundImage = "repeating-linear-gradient(135deg, var(--t-failed) 0 2px, transparent 2px 4px)";
+      else if (t === "not_fitted") s.style.backgroundImage = "repeating-linear-gradient(135deg, var(--t-notfitted) 0 1.5px, transparent 1.5px 4px)";
+      else s.style.background = "var(--t-" + t + ")";
+      s.title = TRUST_LABEL[t] + ": " + n.toLocaleString("en-GB");
+      container.append(s);
+    }
+    return total;
+  }
+  function renderField() {
+    const total = bar(document.getElementById("field-bar"), D.summary);
+    document.getElementById("field-count").textContent = D.readings.toLocaleString("en-GB");
+    document.getElementById("field-bar").setAttribute("aria-label", FIELD_ORDER.map(t => TRUST_LABEL[t] + " " + (D.summary[t] || 0)).join(", "));
+    const legend = document.getElementById("legend");
+    for (const t of FIELD_ORDER) {
+      const n = D.summary[t] || 0;
+      const li = el("li");
+      li.append(swatch(t), el("span", null, TRUST_LABEL[t]));
+      const pct = 100 * n / total;
+      li.append(el("b", null, pct >= 1 ? Math.round(pct) + "%" : pct.toFixed(1) + "%"));
+      li.title = n.toLocaleString("en-GB") + " readings. " + TRUST_MEANING[t];
+      legend.append(li);
+    }
+  }
+
+  // ---------- wells and examples ----------
+  function renderWells() {
+    const box = document.getElementById("wells");
+    for (const w of D.wells) {
+      const b = el("button", "well-btn");
+      b.type = "button";
+      b.dataset.well = w.name;
+      b.append(el("strong", null, w.name));
+      const mini = el("div", "bar");
+      bar(mini, w.summary);
+      b.append(mini);
+      b.addEventListener("click", () => selectWell(w.name));
+      box.append(b);
+    }
+    const ex = document.getElementById("examples");
+    for (const e of D.examples) {
+      const b = el("button", "ex-btn", e.title);
+      b.type = "button";
+      b.addEventListener("click", () => openExample(e));
+      ex.append(b);
+    }
+  }
+  function openExample(e) {
+    const well = wellByName[e.well];
+    state.well = e.well; state.channel = e.channel;
+    state.lo = Math.max(0, dayOf(well, e.start)); state.hi = Math.min(well.days - 1, dayOf(well, e.end));
+    state.sel = dayOf(well, e.date);
+    renderAll();
+    document.getElementById("well-name").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  }
+  function selectWell(name) {
+    const prev = state.well ? wellByName[state.well] : null;
+    const well = wellByName[name];
+    const selDate = prev && state.sel != null ? dateOf(prev, state.sel) : null;
+    state.well = name;
+    if (!well.channels[state.channel]) state.channel = well.order.includes("dhp") ? "dhp" : well.order[0];
+    state.lo = 0; state.hi = well.days - 1;
+    state.sel = null;
+    if (selDate) { const d = dayOf(well, iso(selDate)); if (d >= 0 && d < well.days) state.sel = d; }
+    renderAll();
+  }
+
+  // ---------- map ----------
+  const MAP = { ctxH: 8, ctxGap: 8, rowH: 14, gap: 3, markH: 0 };
+  function mapRows(well) { return well.order; }
+  function rowTop(i) { return MAP.markH + MAP.ctxH + MAP.ctxGap + i * (MAP.rowH + MAP.gap); }
+  function renderMapLabels() {
+    const well = wellByName[state.well];
+    const box = document.getElementById("map-labels");
+    box.textContent = "";
+    MAP.markH = state.events ? 12 : 0;
+    const ctx = el("div", "map-label ctx", "On stream");
+    ctx.style.top = MAP.markH - 3 + "px"; ctx.style.height = (MAP.ctxH + 6) + "px";
+    box.append(ctx);
+    mapRows(well).forEach((ch, i) => {
+      const narrow = box.clientWidth < 140;
+      const b = el("button", "map-label", narrow ? SHORT[ch] : meta(ch).label);
+      b.title = meta(ch).label;
+      b.type = "button";
+      b.style.top = rowTop(i) + "px"; b.style.height = MAP.rowH + "px";
+      b.setAttribute("aria-pressed", String(ch === state.channel));
+      b.addEventListener("click", () => { state.channel = ch; renderAll(); });
+      box.append(b);
+    });
+    box.style.height = rowTop(well.order.length) + "px";
+  }
+  function sizeCanvas(canvas, cssH) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth;
+    canvas.style.height = cssH + "px";
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(cssH * dpr);
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    patterns = {};
+    return { ctx, w, h: cssH };
+  }
+  function ctxColor(code) {
+    const c = D.contexts[code];
+    if (c === "flowing" || c === "injecting") return colors.ctxOn;
+    if (c === "flowing_part" || c === "injecting_part") return colors.ctxPart;
+    if (c === "shut_in") return colors.ctxOff;
+    return null;
+  }
+  let mapDrag = null;
+  function drawMap() {
+    const well = wellByName[state.well];
+    const canvas = document.getElementById("map");
+    const H = rowTop(well.order.length);
+    const { ctx, w } = sizeCanvas(canvas, H);
+    const n = well.days;
+    const colOf = d => d * w / n;
+    // Context band: one run per stretch of the same context.
+    let start = 0;
+    for (let d = 1; d <= n; d++) {
+      if (d === n || well.context[d] !== well.context[start]) {
+        const c = ctxColor(well.context[start]);
+        if (c) { ctx.fillStyle = c; ctx.fillRect(colOf(start), MAP.markH, Math.max(colOf(d) - colOf(start), 0.6), MAP.ctxH); }
+        start = d;
+      }
+    }
+    // Reading rows: each pixel column shows the least usable reading among its days.
+    const cols = Math.max(1, Math.floor(w));
+    well.order.forEach((ch, i) => {
+      const sev = severities(well, ch);
+      const y = rowTop(i);
+      let runStart = 0, runSev = -1;
+      for (let x = 0; x <= cols; x++) {
+        let s = -1;
+        if (x < cols) {
+          const d0 = Math.floor(x * n / cols), d1 = Math.max(d0 + 1, Math.floor((x + 1) * n / cols));
+          for (let d = d0; d < d1 && d < n; d++) if (sev[d] > s) s = sev[d];
+        }
+        if (s !== runSev) {
+          if (runSev >= 0 && x > runStart) {
+            ctx.fillStyle = fillFor(ctx, BY_SEVERITY[runSev]);
+            ctx.fillRect(runStart * w / cols, y, (x - runStart) * w / cols, MAP.rowH);
+          }
+          runStart = x; runSev = s;
+        }
+      }
+      if (ch === state.channel) {
+        ctx.strokeStyle = colors.ink; ctx.lineWidth = 1;
+        ctx.strokeRect(0.5, y - 1.5, w - 1, MAP.rowH + 3);
+      }
+    });
+    // Crew's events.
+    if (state.events) {
+      ctx.fillStyle = colors.ink;
+      for (const e of D.events) {
+        if (e.well !== well.name) continue;
+        const x = colOf(dayOf(well, e.date) + 0.5);
+        ctx.beginPath(); ctx.moveTo(x - 4, 1); ctx.lineTo(x + 4, 1); ctx.lineTo(x, 8); ctx.closePath(); ctx.fill();
+      }
+    }
+    // The stretch the chart shows.
+    if (state.lo > 0 || state.hi < n - 1) {
+      const x0 = colOf(state.lo), x1 = colOf(state.hi + 1);
+      ctx.fillStyle = colors.shade;
+      ctx.fillRect(0, MAP.markH, x0, H - MAP.markH); ctx.fillRect(x1, MAP.markH, w - x1, H - MAP.markH);
+      ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.5;
+      ctx.strokeRect(x0 + 0.75, MAP.markH + 0.75, Math.max(x1 - x0 - 1.5, 1), H - MAP.markH - 1.5);
+    }
+    if (state.sel != null) {
+      const x = Math.round(colOf(state.sel + 0.5)) + 0.5;
+      ctx.strokeStyle = colors.ink; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, MAP.markH); ctx.lineTo(x, H); ctx.stroke();
+    }
+    if (mapDrag && mapDrag.moved) {
+      const a = Math.min(mapDrag.x0, mapDrag.x1), b = Math.max(mapDrag.x0, mapDrag.x1);
+      ctx.fillStyle = "rgba(127,140,150,.18)"; ctx.fillRect(a, 0, b - a, H);
+      ctx.strokeStyle = colors.ink; ctx.setLineDash([3, 3]); ctx.strokeRect(a + 0.5, 0.5, b - a - 1, H - 1); ctx.setLineDash([]);
+    }
+    renderAxis(document.getElementById("map-axis"), well, 0, n - 1, w, 0);
+  }
+  function renderAxis(box, well, lo, hi, w, left) {
+    box.textContent = "";
+    const t0 = dateOf(well, lo).getTime(), t1 = dateOf(well, hi + 1).getTime();
+    const ticks = timeTicks(t0, t1, Math.max(2, Math.floor(w / 80)));
+    for (const t of ticks.values) {
+      const x = left + (t - t0) / (t1 - t0) * w;
+      if (x < 12 || x > left + w - 12) continue;
+      const s = el("span", null, ticks.format(new Date(t)));
+      s.style.left = x + "px";
+      box.append(s);
+    }
+  }
+  function timeTicks(t0, t1, maxTicks) {
+    const spanDays = (t1 - t0) / DAY;
+    const steps = [
+      { months: 0, days: 1 }, { months: 0, days: 2 }, { months: 0, days: 7 }, { months: 0, days: 14 },
+      { months: 1 }, { months: 2 }, { months: 3 }, { months: 6 }, { months: 12 }, { months: 24 }, { months: 36 }, { months: 60 }
+    ];
+    let step = steps[steps.length - 1];
+    for (const s of steps) {
+      const approx = s.months ? spanDays / (30.4 * s.months) : spanDays / s.days;
+      if (approx <= maxTicks) { step = s; break; }
+    }
+    const values = [];
+    const d = new Date(t0);
+    if (step.months) {
+      let y = d.getUTCFullYear(), m = d.getUTCMonth();
+      let cur = Date.UTC(y, m, 1);
+      while (cur < t0) { m += 1; cur = Date.UTC(y, m, 1); }
+      while (cur <= t1) {
+        const dt = new Date(cur);
+        const keep = step.months >= 12 ? dt.getUTCMonth() === 0 && dt.getUTCFullYear() % (step.months / 12) === 0 : dt.getUTCMonth() % step.months === 0;
+        if (keep) values.push(cur);
+        m += 1; cur = Date.UTC(y, m, 1);
+      }
+      const yearly = step.months >= 12;
+      return { values, format: dt => yearly ? String(dt.getUTCFullYear()) : dt.toLocaleDateString("en-GB", { month: "short", year: dt.getUTCMonth() === 0 || step.months >= 6 ? "numeric" : undefined, timeZone: "UTC" }) };
+    }
+    let cur = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    if (cur < t0) cur += DAY;
+    while (cur <= t1) { values.push(cur); cur += step.days * DAY; }
+    return { values, format: dt => dt.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) };
+  }
+  function mapHit(ev) {
+    const well = wellByName[state.well];
+    const canvas = document.getElementById("map");
+    const r = canvas.getBoundingClientRect();
+    const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    const d = Math.min(well.days - 1, Math.max(0, Math.floor(x / r.width * well.days)));
+    let row = -1;
+    if (y >= MAP.markH && y < MAP.markH + MAP.ctxH + MAP.ctxGap / 2) row = "ctx";
+    else for (let i = 0; i < well.order.length; i++) { const t = rowTop(i); if (y >= t - MAP.gap / 2 && y < t + MAP.rowH + MAP.gap / 2) { row = i; break; } }
+    return { x, y, d, row, w: r.width };
+  }
+  function showTip(tip, x, y, w, lines) {
+    tip.textContent = "";
+    lines.forEach((line, i) => { const n = i === 0 ? el("strong", null, line.text) : el("div", null, line.text); if (line.key) { const k = el("span", "k"); k.style.background = line.key; n.prepend(k); } tip.append(n); });
+    tip.hidden = false;
+    const tw = tip.offsetWidth;
+    tip.style.left = Math.min(Math.max(0, x + 14), w - tw) + "px";
+    tip.style.top = (y + 16) + "px";
+  }
+  function bindMap() {
+    const canvas = document.getElementById("map");
+    const tip = document.getElementById("map-tip");
+    canvas.addEventListener("pointermove", ev => {
+      const h = mapHit(ev);
+      if (mapDrag) { mapDrag.x1 = h.x; if (Math.abs(mapDrag.x1 - mapDrag.x0) > 4) mapDrag.moved = true; drawMap(); tip.hidden = true; return; }
+      const well = wellByName[state.well];
+      if (h.row === -1) { tip.hidden = true; return; }
+      const date = fmtDate.format(dateOf(well, h.d));
+      if (h.row === "ctx") { showTip(tip, h.x, h.y, h.w, [{ text: CONTEXT_LABEL[D.contexts[well.context[h.d]]] }, { text: date }]); return; }
+      const ch = well.order[h.row];
+      const rd = reading(well, ch, h.d);
+      showTip(tip, h.x, h.y, h.w, [
+        { text: TRUST_LABEL[rd.trust], key: rd.trust === "from_failed_input" ? colors.failed : colors[rd.trust] },
+        { text: meta(ch).label + (rd.value != null ? ", " + fmtValue(rd.value, ch) + " " + meta(ch).unit : "") },
+        { text: date }
+      ]);
+    });
+    canvas.addEventListener("pointerleave", () => { tip.hidden = true; });
+    canvas.addEventListener("pointerdown", ev => {
+      if (ev.pointerType === "touch") return;
+      const h = mapHit(ev); mapDrag = { x0: h.x, x1: h.x, moved: false };
+      canvas.setPointerCapture(ev.pointerId);
+    });
+    canvas.addEventListener("pointerup", ev => {
+      const h = mapHit(ev);
+      const well = wellByName[state.well];
+      if (mapDrag && mapDrag.moved) {
+        const a = Math.min(mapDrag.x0, mapDrag.x1), b = Math.max(mapDrag.x0, mapDrag.x1);
+        let lo = Math.floor(a / h.w * well.days), hi = Math.floor(b / h.w * well.days);
+        if (hi - lo < 6) { const mid = (lo + hi) >> 1; lo = mid - 3; hi = mid + 3; }
+        state.lo = Math.max(0, lo); state.hi = Math.min(well.days - 1, hi);
+        mapDrag = null; renderAll(); return;
+      }
+      mapDrag = null;
+      if (typeof h.row === "number") {
+        state.channel = well.order[h.row];
+        state.sel = h.d;
+        keepInView(well);
+        renderAll();
+      }
+    });
+    canvas.addEventListener("click", ev => {
+      if (ev.pointerType !== "touch" && ev.detail !== 0 && !("ontouchstart" in window)) return;
+      const h = mapHit(ev); const well = wellByName[state.well];
+      if (typeof h.row === "number") { state.channel = well.order[h.row]; state.sel = h.d; keepInView(well); renderAll(); }
+    });
+  }
+  function keepInView(well) {
+    if (state.sel == null) return;
+    if (state.sel < state.lo || state.sel > state.hi) {
+      const span = state.hi - state.lo;
+      state.lo = Math.max(0, state.sel - Math.floor(span / 2));
+      state.hi = Math.min(well.days - 1, state.lo + span);
+      state.lo = Math.max(0, state.hi - span);
+    }
+  }
+
+  // ---------- chart ----------
+  const PAD = { l: 58, r: 14, t: 22, b: 44 };
+  function eventLabels(well, lo, hi, xOf, ctx, w) {
+    const byDay = new Map();
+    for (const e of D.events) {
+      if (e.well !== well.name) continue;
+      const d = dayOf(well, e.date);
+      if (d < lo || d > hi) continue;
+      byDay.set(d, byDay.has(d) ? byDay.get(d) + ", " + e.name.toLowerCase() : e.name);
+    }
+    const lanes = [], out = [];
+    for (const [d, text] of [...byDay.entries()].sort((a, b) => a[0] - b[0])) {
+      const x = xOf(d), width = ctx.measureText(text).width;
+      let left = Math.min(x + 4, w - PAD.r - width);
+      let lane = lanes.findIndex(end => end < left - 8);
+      if (lane === -1) { lane = lanes.length; lanes.push(0); }
+      lanes[lane] = left + width;
+      out.push({ d, x, text, left, lane });
+    }
+    return { labels: out, lanes: lanes.length };
+  }
+  let chartGeom = null, chartDrag = null, hoverDay = null;
+  function niceTicks(lo, hi, count) {
+    if (lo === hi) { lo -= 1; hi += 1; }
+    const span = hi - lo, raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= count) || 10 * mag;
+    const start = Math.floor(lo / step + 1e-9) * step, out = [];
+    for (let v = start; v < hi + step * 0.999; v += step) out.push(+v.toFixed(10));
+    return { ticks: out, lo: out[0], hi: out[out.length - 1] };
+  }
+  function drawChart() {
+    const well = wellByName[state.well], ch = state.channel, m = meta(ch);
+    const canvas = document.getElementById("chart");
+    const cssH = canvas.clientHeight || 320;
+    const { ctx, w, h } = sizeCanvas(canvas, cssH);
+    const lo = state.lo, hi = state.hi, n = hi - lo + 1;
+    ctx.font = "11.5px " + getComputedStyle(document.body).fontFamily;
+    const pw = w - PAD.l - PAD.r;
+    const xOf = d => PAD.l + (d - lo + 0.5) / n * pw;
+    const ev = state.events ? eventLabels(well, lo, hi, xOf, ctx, w) : { labels: [], lanes: 0 };
+    const top = PAD.t + ev.lanes * 15;
+    const ph = h - top - PAD.b;
+    let vmin = Infinity, vmax = -Infinity;
+    const pts = [];
+    for (let d = lo; d <= hi; d++) {
+      const rd = reading(well, ch, d);
+      pts.push(rd);
+      if (rd.value != null) { vmin = Math.min(vmin, rd.value); vmax = Math.max(vmax, rd.value); }
+    }
+    if (!isFinite(vmin)) { vmin = 0; vmax = 1; }
+    const pad = (vmax - vmin) * 0.06 || Math.abs(vmax) * 0.05 || 1;
+    const nt = niceTicks(vmin >= 0 ? Math.max(0, vmin - pad) : vmin - pad, vmax + pad, 5);
+    const yOf = v => top + (1 - (v - nt.lo) / (nt.hi - nt.lo)) * ph;
+    chartGeom = { xOf, yOf, lo, hi, n, pw, ph, w, h, pts, top };
+    // Grid and y labels.
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (const t of nt.ticks) {
+      const y = Math.round(yOf(t)) + 0.5;
+      ctx.strokeStyle = colors.hair; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(w - PAD.r, y); ctx.stroke();
+      ctx.fillStyle = colors.ink3;
+      ctx.fillText(t.toLocaleString("en-GB", { maximumFractionDigits: 2 }), PAD.l - 8, y);
+    }
+    // Context strip under the plot.
+    const sy = top + ph + 8;
+    for (let d = lo; d <= hi; d++) {
+      const c = ctxColor(well.context[d]);
+      if (!c) continue;
+      ctx.fillStyle = c;
+      ctx.fillRect(PAD.l + (d - lo) / n * pw, sy, Math.max(pw / n, 0.6), 5);
+    }
+    // Crew's events.
+    if (ev.labels.length) {
+      ctx.save();
+      ctx.strokeStyle = colors.ink2; ctx.fillStyle = colors.ink2; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+      for (const lab of ev.labels) {
+        const x = Math.round(lab.x) + 0.5, y = PAD.t + lab.lane * 15 - 4;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(x, y + 3); ctx.lineTo(x, top + ph); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillText(lab.text, lab.left, y);
+      }
+      ctx.restore();
+    }
+    // The line, broken where there is no value.
+    ctx.strokeStyle = colors.line; ctx.lineWidth = 1.5; ctx.lineJoin = "round";
+    ctx.beginPath();
+    let pen = false;
+    pts.forEach((p, i) => {
+      if (p.value == null) { pen = false; return; }
+      const x = xOf(lo + i), y = yOf(p.value);
+      if (pen) ctx.lineTo(x, y); else { ctx.moveTo(x, y); pen = true; }
+    });
+    ctx.stroke();
+    // Points for every reading that isn't valid.
+    const dense = n > 400;
+    pts.forEach((p, i) => {
+      if (p.value == null || p.trust === "valid") return;
+      const x = xOf(lo + i), y = yOf(p.value);
+      const r = dense ? (p.trust === "allocated" ? 1.6 : 2.4) : (p.trust === "allocated" ? 2.6 : 3.6);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      if (p.trust === "from_failed_input") { ctx.fillStyle = colors.page; ctx.fill(); ctx.strokeStyle = colors.failed; ctx.lineWidth = 1.4; ctx.stroke(); }
+      else if (p.trust === "not_fitted") { ctx.fillStyle = colors.not_fitted; ctx.fill(); }
+      else { ctx.fillStyle = colors[p.trust]; ctx.fill(); }
+    });
+    // Crew's records on this reading.
+    ctx.fillStyle = colors.ink;
+    for (const rec of D.records) {
+      if (rec.well !== well.name || rec.channel !== ch) continue;
+      const d = dayOf(well, rec.date);
+      if (d < lo || d > hi) continue;
+      const x = xOf(d), y = top + ph + 22;
+      ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill();
+    }
+    // Selected reading.
+    if (state.sel != null && state.sel >= lo && state.sel <= hi) {
+      const x = Math.round(xOf(state.sel)) + 0.5;
+      ctx.strokeStyle = colors.ink; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + ph); ctx.stroke();
+      const p = pts[state.sel - lo];
+      if (p && p.value != null) {
+        ctx.beginPath(); ctx.arc(x, yOf(p.value), 6, 0, Math.PI * 2);
+        ctx.strokeStyle = colors.ink; ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+    // Hover crosshair.
+    if (hoverDay != null && hoverDay >= lo && hoverDay <= hi && !chartDrag) {
+      const x = Math.round(xOf(hoverDay)) + 0.5;
+      ctx.strokeStyle = colors.axis; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + ph); ctx.stroke();
+    }
+    if (chartDrag && chartDrag.moved) {
+      const a = Math.min(chartDrag.x0, chartDrag.x1), b = Math.max(chartDrag.x0, chartDrag.x1);
+      ctx.fillStyle = "rgba(127,140,150,.16)"; ctx.fillRect(a, top, b - a, ph);
+    }
+    // X axis labels.
+    ctx.fillStyle = colors.ink3; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    const t0 = dateOf(well, lo).getTime(), t1 = dateOf(well, hi + 1).getTime();
+    const ticks = timeTicks(t0, t1, Math.max(2, Math.floor(pw / 90)));
+    for (const t of ticks.values) {
+      const x = PAD.l + (t - t0) / (t1 - t0) * pw;
+      if (x < PAD.l + 16 || x > w - PAD.r - 16) continue;
+      ctx.fillText(ticks.format(new Date(t)), x, top + ph + 30);
+    }
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = colors.ink3;
+    ctx.fillText(m.unit, 4, top - 8);
+  }
+  function chartDayAt(ev) {
+    const g = chartGeom, r = document.getElementById("chart").getBoundingClientRect();
+    const x = ev.clientX - r.left;
+    const d = g.lo + Math.floor((x - PAD.l) / g.pw * g.n);
+    return { x, y: ev.clientY - r.top, d: Math.min(g.hi, Math.max(g.lo, d)), inside: x >= PAD.l && x <= g.w - PAD.r };
+  }
+  function bindChart() {
+    const canvas = document.getElementById("chart");
+    const tip = document.getElementById("chart-tip");
+    canvas.addEventListener("pointermove", ev => {
+      const h = chartDayAt(ev);
+      if (chartDrag) { chartDrag.x1 = h.x; if (Math.abs(chartDrag.x1 - chartDrag.x0) > 4) chartDrag.moved = true; drawChart(); tip.hidden = true; return; }
+      if (!h.inside) { hoverDay = null; tip.hidden = true; drawChart(); return; }
+      hoverDay = h.d; drawChart();
+      const well = wellByName[state.well], p = chartGeom.pts[h.d - chartGeom.lo];
+      showTip(tip, chartGeom.xOf(h.d), h.y, chartGeom.w, [
+        { text: p.value != null ? fmtValue(p.value, state.channel) + " " + meta(state.channel).unit : "No value" },
+        { text: TRUST_LABEL[p.trust], key: p.trust === "from_failed_input" ? colors.failed : colors[p.trust] },
+        { text: CONTEXT_LABEL[D.contexts[well.context[h.d]]] },
+        { text: fmtDate.format(dateOf(well, h.d)) }
+      ]);
+    });
+    canvas.addEventListener("pointerleave", () => { hoverDay = null; tip.hidden = true; drawChart(); });
+    canvas.addEventListener("pointerdown", ev => {
+      if (ev.pointerType === "touch") return;
+      const h = chartDayAt(ev); chartDrag = { x0: h.x, x1: h.x, d0: h.d, moved: false };
+      canvas.setPointerCapture(ev.pointerId);
+    });
+    canvas.addEventListener("pointerup", ev => {
+      const h = chartDayAt(ev);
+      if (chartDrag && chartDrag.moved) {
+        let a = Math.min(chartDrag.d0, h.d), b = Math.max(chartDrag.d0, h.d);
+        if (b - a < 6) { const mid = (a + b) >> 1; a = mid - 3; b = mid + 3; }
+        const well = wellByName[state.well];
+        state.lo = Math.max(0, a); state.hi = Math.min(well.days - 1, b);
+        chartDrag = null; renderAll(); return;
+      }
+      chartDrag = null;
+      if (h.inside) { state.sel = h.d; renderAll(); }
+    });
+    canvas.addEventListener("click", ev => {
+      if (!("ontouchstart" in window)) return;
+      const h = chartDayAt(ev); if (h.inside) { state.sel = h.d; renderAll(); }
+    });
+    canvas.addEventListener("dblclick", () => zoomOut());
+    canvas.addEventListener("keydown", ev => {
+      const well = wellByName[state.well];
+      if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+      ev.preventDefault();
+      const step = (ev.key === "ArrowLeft" ? -1 : 1) * (ev.shiftKey ? 7 : 1);
+      const from = state.sel == null ? (step > 0 ? state.lo - 1 : state.hi + 1) : state.sel;
+      state.sel = Math.min(well.days - 1, Math.max(0, from + step));
+      keepInView(well);
+      renderAll();
+    });
+    document.getElementById("zoom-out").addEventListener("click", zoomOut);
+    document.getElementById("zoom-in").addEventListener("click", zoomIn);
+  }
+  function zoomIn() {
+    const well = wellByName[state.well];
+    const span = state.hi - state.lo;
+    if (span <= 14) return;
+    const half = Math.max(7, Math.floor(span / 4));
+    const mid = state.sel != null && state.sel >= state.lo && state.sel <= state.hi ? state.sel : (state.lo + state.hi) >> 1;
+    state.lo = Math.max(0, mid - half); state.hi = Math.min(well.days - 1, mid + half);
+    renderAll();
+  }
+  function zoomOut() { const well = wellByName[state.well]; state.lo = 0; state.hi = well.days - 1; renderAll(); }
+
+  // ---------- flagged list ----------
+  function renderFlagged() {
+    const well = wellByName[state.well], ch = state.channel;
+    const list = document.getElementById("flagged-list");
+    list.textContent = "";
+    let count = 0;
+    for (let d = state.lo; d <= state.hi; d++) {
+      const rd = reading(well, ch, d);
+      if (rd.trust === "valid" || rd.trust === "missing" || rd.trust === "not_fitted") continue;
+      count += 1;
+      if (count > 400) continue;
+      const li = el("li"), b = el("button");
+      b.type = "button";
+      const label = el("span"); label.append(swatch(rd.trust), document.createTextNode(" " + TRUST_LABEL[rd.trust]));
+      const rules = [...new Set(rd.reasons.map(c => D.reasons[c]).filter(Boolean).map(r => r.rule + " " + D.rules[r.rule]))];
+      b.append(el("span", null, fmtShort.format(dateOf(well, d))), label, el("span", "why", rules.join(", ")));
+      b.addEventListener("click", () => { state.sel = d; renderAll(); });
+      li.append(b); list.append(li);
+    }
+    document.getElementById("flagged-summary").textContent = count
+      ? count.toLocaleString("en-GB") + " flagged " + (count === 1 ? "reading" : "readings") + " in this view"
+      : "No flagged readings in this view";
+  }
+
+  // ---------- detail ----------
+  function renderDetail() {
+    const box = document.getElementById("detail");
+    box.textContent = "";
+    const well = wellByName[state.well], ch = state.channel;
+    if (state.sel == null) {
+      box.append(el("p", "d-title", "No reading open"));
+      box.append(el("p", "empty", "Click a reading on the map or the chart to see what the well was doing that day, whether the reading can be trusted, and why."));
+      return;
+    }
+    const d = state.sel, rd = reading(well, ch, d), date = dateOf(well, d), dayIso = iso(date);
+    box.append(el("p", "d-date", fmtLong.format(date)));
+    box.append(el("p", "d-title", well.name + ", " + meta(ch).label.toLowerCase()));
+    const v = el("p", "d-value", rd.value != null ? fmtValue(rd.value, ch) : "No value");
+    if (rd.value != null) v.append(el("small", null, meta(ch).unit));
+    box.append(v);
+
+    const ctxBlock = el("div", "d-block");
+    ctxBlock.append(el("h4", null, "What the well was doing"), el("p", null, CONTEXT_LABEL[D.contexts[well.context[d]]]));
+    box.append(ctxBlock);
+
+    const tb = el("div", "d-block");
+    tb.append(el("h4", null, "Trust"));
+    const badge = el("p", "badge"); badge.append(swatch(rd.trust), document.createTextNode(TRUST_LABEL[rd.trust]));
+    tb.append(badge, el("p", "meaning", TRUST_MEANING[rd.trust]));
+    box.append(tb);
+
+    const why = el("div", "d-block");
+    why.append(el("h4", null, rd.reasons.length ? "Why" : "Rules"));
+    if (!rd.reasons.length) {
+      why.append(el("p", "meaning", rd.trust === "missing" ? "No value was recorded, so no rule applies." :
+        rd.trust === "not_fitted" ? "This reading isn't measured on this well in its role." : "No rule flagged this reading."));
+    }
+    for (const code of rd.reasons) {
+      const r = D.reasons[code]; if (!r) continue;
+      const item = el("div", "reason");
+      item.append(el("span", "code", r.rule + " " + D.rules[r.rule]));
+      item.append(el("p", null, r.text));
+      if (r.rule.startsWith("E")) {
+        const ev = D.events.find(e => e.well === well.name && e.reason === code && coversDay(e, code, dayIso));
+        if (ev) item.append(quote(ev.excerpt, ev.name + " on " + fmtDate.format(new Date(ev.date + "T00:00:00Z")) + " at " + ev.time + ", " + ev.report));
+      }
+      why.append(item);
+    }
+    box.append(why);
+
+    const recs = D.records.filter(r => r.well === well.name && r.date === dayIso && r.channel === ch);
+    for (const rec of recs) {
+      const b = el("div", "d-block");
+      b.append(el("h4", null, "The crew's record"));
+      b.append(quote(rec.excerpt, rec.time + ", " + rec.report));
+      b.append(el("p", "meaning", rec.note));
+      box.append(b);
+    }
+
+    const others = el("div", "d-block");
+    others.append(el("h4", null, "Other readings that day"));
+    const grid = el("div", "others");
+    for (const c of well.order) {
+      const o = reading(well, c, d);
+      const b = el("button"); b.type = "button";
+      b.append(swatch(o.trust), document.createTextNode(meta(c).label));
+      if (c === ch) b.setAttribute("aria-current", "true");
+      b.addEventListener("click", () => { state.channel = c; renderAll(); });
+      grid.append(b, el("span", "v", o.value != null ? fmtValue(o.value, c) + " " + meta(c).unit : ""));
+    }
+    others.append(grid);
+    box.append(others);
+  }
+  function coversDay(e, code, dayIso) {
+    const t = Date.parse(dayIso), at = Date.parse(e.date);
+    const side = { no_tree: e.name === "Tree installed" ? "before" : "after", no_gauge: e.name === "Gauge connected" ? "before" : "after", annulus_opened: "after", flow_not_booked: "on" }[code];
+    return side === "before" ? t < at : side === "after" ? t > at : t === at;
+  }
+  function quote(text, cite) {
+    const q = el("blockquote", "quote");
+    q.append(document.createTextNode("“" + text + "”"), el("cite", null, cite));
+    return q;
+  }
+
+  // ---------- page state ----------
+  function renderAll() {
+    const well = wellByName[state.well];
+    document.querySelectorAll(".well-btn").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.well === state.well)));
+    document.getElementById("well-name").textContent = well.name;
+    const end = dateOf(well, well.days - 1);
+    document.getElementById("well-role").textContent = well.role + ". " + fmtDate.format(dateOf(well, 0)) + " to " + fmtDate.format(end) + ".";
+    const m = meta(state.channel);
+    const title = document.getElementById("chart-title");
+    title.textContent = m.label + " ";
+    const span = el("span", null, fmtShort.format(dateOf(well, state.lo)) + " to " + fmtShort.format(dateOf(well, state.hi)));
+    title.append(span);
+    document.getElementById("zoom-out").disabled = state.lo === 0 && state.hi === well.days - 1;
+    document.getElementById("zoom-in").disabled = state.hi - state.lo <= 14;
+    renderMapLabels();
+    drawMap();
+    drawChart();
+    renderFlagged();
+    renderDetail();
+    writeHash();
+  }
+  function writeHash() {
+    const well = wellByName[state.well];
+    const parts = [state.well, state.channel, iso(dateOf(well, state.lo)), iso(dateOf(well, state.hi))];
+    if (state.sel != null) parts.push(iso(dateOf(well, state.sel)));
+    const h = "#" + parts.map(encodeURIComponent).join("/") + (state.events ? "/events" : "");
+    if (location.hash !== h) history.replaceState(null, "", h);
+  }
+  function readHash() {
+    const parts = location.hash.slice(1).split("/").map(decodeURIComponent);
+    const well = wellByName[parts[0]];
+    if (!well) return false;
+    state.well = well.name;
+    state.channel = well.channels[parts[1]] ? parts[1] : well.order[0];
+    const lo = parts[2] ? dayOf(well, parts[2]) : 0, hi = parts[3] ? dayOf(well, parts[3]) : well.days - 1;
+    state.lo = Math.max(0, Math.min(lo, well.days - 1)); state.hi = Math.max(state.lo, Math.min(hi, well.days - 1));
+    const sel = parts[4] && parts[4] !== "events" ? dayOf(well, parts[4]) : null;
+    state.sel = sel != null && sel >= 0 && sel < well.days ? sel : null;
+    state.events = parts.includes("events");
+    return true;
+  }
+
+  // ---------- theme ----------
+  function applyTheme(t) {
+    if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+    const dark = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.getElementById("theme").textContent = dark ? "Light mode" : "Dark mode";
+    readColors();
+    if (state.well) renderAll();
+  }
+  document.getElementById("theme").addEventListener("click", () => {
+    const dark = getComputedStyle(document.documentElement).colorScheme.includes("dark");
+    const next = dark ? "light" : "dark";
+    try { localStorage.setItem("vws-theme", next); } catch (e) { /* storage unavailable */ }
+    applyTheme(next);
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { let t = null; try { t = localStorage.getItem("vws-theme"); } catch (e) { /* ignore */ } applyTheme(t); });
+
+  document.getElementById("events-toggle").addEventListener("change", ev => { state.events = ev.target.checked; renderAll(); });
+  window.addEventListener("hashchange", () => { if (readHash()) { document.getElementById("events-toggle").checked = state.events; renderAll(); } });
+  let resizeTimer = null;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => state.well && renderAll(), 80); });
+
+  // ---------- start ----------
+  let saved = null;
+  try { saved = localStorage.getItem("vws-theme"); } catch (e) { /* ignore */ }
+  renderField();
+  renderWells();
+  bindMap();
+  bindChart();
+  if (!readHash()) {
+    const first = D.examples[0], well = wellByName[first.well];
+    state.well = first.well; state.channel = first.channel;
+    state.lo = 0; state.hi = well.days - 1; state.sel = dayOf(well, first.date);
+  }
+  document.getElementById("events-toggle").checked = state.events;
+  applyTheme(saved);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => renderAll());
+})();
+</script>
+</body>
+</html>

@@ -153,6 +153,7 @@ pytest
 | `python -m surveillance.agent_review` | Writes the batch files for the review agents and collects their answers. It doesn't run the agents |
 | `python -m surveillance.records` | Reads the drilling reports and counts them by the day's context |
 | `python -m surveillance.events` | Builds the table with and without the events layer, and prints what changes |
+| `python -m surveillance.viewer` | Writes the reading viewer to `output/viewer/index.html`: pick a well, see every reading over time coloured by trust, and click any reading to see why it has its label |
 
 ## Data and licence
 
