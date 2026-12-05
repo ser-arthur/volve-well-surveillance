@@ -28,8 +28,20 @@ class Reason:
 
 REASONS = {
     "failed_gauge": Reason("R1", FAILED, "The downhole gauge reads zero from this day to the end of the record."),
+    "isolated_burst": Reason(
+        "R1",
+        SUSPECT,
+        "One of a few days of readings standing alone, with a month or more without a reading on either side. "
+        "A gauge in service reports every day, so these are more likely a test or a stray signal.",
+    ),
     "dropout": Reason("R2", FAILED, "A zero on a channel that can't read zero at that time, so no reading was taken."),
     "held_value": Reason("R3", SUSPECT, "The same value, to 0.001, as on the two or more days before it."),
+    "flat_value": Reason(
+        "R3",
+        SUSPECT,
+        "A pressure that stays within 0.05 bar for two weeks or more. A live well's pressure moves more than "
+        "that, flowing or shut in, so the instrument was disconnected or stuck.",
+    ),
     "part_day_outage": Reason(
         "R4",
         SUSPECT,

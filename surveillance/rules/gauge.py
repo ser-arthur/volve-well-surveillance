@@ -4,7 +4,11 @@ The downhole gauge reports pressure and temperature together, so a fault in one
 day's average affects both, and most rules here flag both channels.
 
 R1 failed: zero from the day after the last positive pressure reading to the end
-of the record, for at least FAILED_MIN_DAYS days.
+of the record, for at least FAILED_MIN_DAYS days. R1 also flags an isolated
+burst: a run of at most BURST_MAX_DAYS days of readings with at least
+BURST_GAP_DAYS days without a reading on each side. A gauge in service reports
+every day, so a few days standing alone are more likely a test or a stray
+signal. Across the record, only F-14's gauge from 20 to 22 May 2008 matches.
 R2 dropout: a zero that can't be a reading. Downhole pressure and temperature
 are never zero in a well. Wellhead temperature is never within ZERO_FLOOR of
 0 °C. Wellhead pressure can fall to zero when a shut-in well is bled down, so a
@@ -17,7 +21,12 @@ R3 held value: the same value, to HELD_DECIMALS places, on at least
 HELD_MIN_REPEATS consecutive days after the first. A working instrument's daily
 average always moves. The first day of the run is kept. The choke is a setting
 and holds legitimately, so it is left out, and so are readings within
-HELD_FLOOR of zero, where noise rounds to a repeat.
+HELD_FLOOR of zero, where noise rounds to a repeat. R3 also flags a pressure
+that stays within FLAT_BAND for FLAT_DAYS days or more: a live well's pressure
+moves more than that, flowing or shut in, so the instrument was disconnected or
+stuck. Temperatures are left out, since a gauge on steady flow can hold within
+FLAT_BAND for weeks. Across the record, every such run falls after the wells
+were plugged in 2016.
 R4 part-day outage: pressure and temperature both sit at the same fraction of
 the previous day's reading, or the next day's. That is the signature of a gauge
 that stopped or came back part-way through the day while the missing hours
@@ -54,6 +63,11 @@ HELD_MIN_REPEATS = 2
 HELD_CHANNELS = ["dhp", "dht", "whp", "wht", "annulus", "dp_choke"]
 HELD_FLOOR = 0.01
 ZERO_FLOOR = 0.01
+FLAT_CHANNELS = ["dhp", "whp", "annulus", "dp_choke"]
+FLAT_BAND = 0.05
+FLAT_DAYS = 14
+BURST_MAX_DAYS = 7
+BURST_GAP_DAYS = 30
 RETURN_MAX_RATIO = 0.9
 PUMP_RISE = 10.0
 PUMP_DAYS = 2
@@ -93,6 +107,41 @@ def held(days: pd.DataFrame, channel: str) -> pd.Series:
         repeat = (v >= HELD_FLOOR) & (v.round(HELD_DECIMALS) == v.shift(1).round(HELD_DECIMALS))
         repeats_in_run = repeat.groupby((~repeat).cumsum()).transform("sum")
         return repeat & (repeats_in_run >= HELD_MIN_REPEATS)
+
+    return _per_well(days, run)
+
+
+def flat(days: pd.DataFrame, channel: str) -> pd.Series:
+    """Days in a run of FLAT_DAYS or more on which `channel` stays within FLAT_BAND."""
+
+    def run(rows: pd.DataFrame) -> pd.Series:
+        v = rows[channel]
+        live = v.notna() & (v.abs() >= HELD_FLOOR)
+        window = v.rolling(FLAT_DAYS, min_periods=FLAT_DAYS)
+        ends = (window.max() - window.min() <= FLAT_BAND) & live.rolling(FLAT_DAYS).sum().eq(FLAT_DAYS)
+        covered = ends[::-1].astype(float).rolling(FLAT_DAYS, min_periods=1).max()[::-1]
+        return covered.fillna(0).astype(bool)
+
+    return _per_well(days, run)
+
+
+def isolated_burst(days: pd.DataFrame, channel: str) -> pd.Series:
+    """A run of at most BURST_MAX_DAYS live readings with BURST_GAP_DAYS or more without one on each side."""
+
+    def run(rows: pd.DataFrame) -> pd.Series:
+        v = rows[channel]
+        live = (v.notna() & (v.abs() >= HELD_FLOOR)).to_numpy()
+        out = pd.Series(False, index=rows.index)
+        starts = [i for i in range(len(live)) if live[i] and (i == 0 or not live[i - 1])]
+        for start in starts:
+            end = start
+            while end + 1 < len(live) and live[end + 1]:
+                end += 1
+            before = start - next((i for i in range(start - 1, -1, -1) if live[i]), -1) - 1
+            after = next((i for i in range(end + 1, len(live)) if live[i]), len(live)) - end - 1
+            if end - start + 1 <= BURST_MAX_DAYS and before >= BURST_GAP_DAYS and after >= BURST_GAP_DAYS:
+                out.iloc[start : end + 1] = True
+        return out
 
     return _per_well(days, run)
 
@@ -242,4 +291,6 @@ def findings(days: pd.DataFrame) -> pd.DataFrame:
         finding_rows(days, wht_zero, "wht", "dropout"),
     ]
     frames += [finding_rows(days, found[f"held_{c}"], c, "held_value") for c in HELD_CHANNELS]
+    frames += [finding_rows(days, flat(days, c), c, "flat_value") for c in FLAT_CHANNELS]
+    frames += [finding_rows(days, isolated_burst(days, c), c, "isolated_burst") for c in HELD_CHANNELS]
     return collect(frames)

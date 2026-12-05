@@ -105,7 +105,7 @@ A reading can collect several reasons. It takes the most serious trust among the
 
 Trust belongs to each reading. A label for the whole day would throw information away: after F-12's gauge failed, its downhole readings are useless, while its wellhead pressure, choke and volumes are as good as before. A summary per day, such as which channels can be used, can be derived from the readings whenever it's needed.
 
-Across the record, 123,003 of the 149,866 readings with a value are valid, 12,363 allocated, 614 suspect, 2,469 calculated from a failed input, 5,215 failed, and 6,202 not fitted, from channels that read exactly zero for a whole role.
+Across the record, 122,876 of the 149,866 readings with a value are valid, 12,363 allocated, 741 suspect, 2,469 calculated from a failed input, 5,215 failed, and 6,202 not fitted, from channels that read exactly zero for a whole role.
 
 ## 7. The rules
 
@@ -113,9 +113,9 @@ Each rule looks for one kind of data fault. They are grouped here by where the f
 
 | Source | Rule | What it finds | Trust it gives |
 |---|---|---|---|
-| Instrument | R1 Failed gauge | A gauge that reads zero from one day to the end of the record | failed |
+| Instrument | R1 Failed gauge | A gauge that reads zero from one day to the end of the record. Also a few days of readings standing alone, with a month or more without a reading on each side | failed; a lone burst is suspect |
 | | R2 Dropout | A zero that can't be a reading, such as a downhole pressure of zero, or a zero wellhead pressure while the well flows or while the wellhead temperature reads nothing either | failed |
-| | R3 Held value | A measured reading repeats the same value, to 0.001, for two or more days after the first: the gauge has stuck. It checks the downhole and wellhead pressures and temperatures, the annulus pressure and the choke pressure drop. The choke is left out, since it's a setting an operator can leave alone for weeks, and so are readings within 0.01 of zero | suspect |
+| | R3 Held value | A measured reading repeats the same value, to 0.001, for two or more days after the first: the gauge has stuck. It checks the downhole and wellhead pressures and temperatures, the annulus pressure and the choke pressure drop. The choke is left out, since it's a setting an operator can leave alone for weeks, and so are readings within 0.01 of zero. It also flags a pressure that stays within 0.05 bar for two weeks or more | suspect |
 | | R4 Part-day outage | Pressure and temperature both down by the same fraction: the gauge worked for part of the day, and the missing hours averaged in as zero. Also a gauge's first days back after reading zero, while both readings are still well below the next day's | suspect |
 | | R5 Commissioning | Gauge readings from before the well first produced: real readings of a well not yet started | a note; stays valid |
 | | R6 Cold reading | A gauge much colder than usual for the well in the same state. A cold reading on a shut-in well while fluid is pumped in, as in a kill, is a well event, and gets a note | suspect; pumping is a note |
@@ -312,7 +312,7 @@ The reports can show what happened to a well and what its gauges read on the day
 
 **The context on days of well work.** On 191 of the report days, the file has the well on stream or shut in. On each of the 68 on stream, the crew's account fits: logging while the well flowed part of the day, rigging up while production went on, or handing the well back. Of the 123 shut in, 14 mention flowing or injecting. Read in full, 13 fit, such as grease injected into the wireline equipment or the well handed back at the end of the day, and one disagrees: on 4 December 2014, after perforating, F-1 C flowed from 20:40, and the file books no hours that day. `review/report_days.csv` has every day and its check.
 
-**27 readings against what the crew wrote.** `review/well_records.csv` lists each reading with its report, the time and the crew's words, and a test checks that the words are in the report and that the reading's label is still the one recorded.
+**30 readings against what the crew wrote.** `review/well_records.csv` lists each reading with its report, the time and the crew's words, and a test checks that the words are in the report and that the reading's label is still the one recorded.
 
 | What the crew recorded | Readings | What it shows |
 |---|---|---|
@@ -323,9 +323,10 @@ The reports can show what happened to a well and what its gauges read on the day
 | F-1 C flowing all morning on 5 December 2014, with no volume booked | 2 | R9 keeps the hours and flags the volumes, as it should |
 | New zones on F-12 in November 2014 and on F-5 in April 2016 | 2 | Real changes that no rule flags |
 | Zero wellhead pressures on days with no tree, or before the data began while the crew read 28 to 55 bar | 5 | These shaped the change below, so they no longer count as evidence for it |
-| F-14 still being drilled on 21 May 2008, a month before its gauge went in | 1 | Contradicts: the file has a downhole pressure of 240 bar that day, labelled valid |
-| F-1 C flowing from 20:40 on 4 December 2014 | 1 | Contradicts: no hours booked |
-| F-14's tree lifted on 1 August 2016 | 1 | Contradicts: the file reads 10.87 to 10.88 bar at the wellhead for six more weeks, labelled valid |
+| F-14 still being drilled on 21 May 2008, a month before its gauge went in | 1 | Contradicted the rules when first read: the file has a downhole pressure of 240 bar that day, labelled valid. R1 now flags it, from the file alone |
+| F-1 C flowing from 20:40 on 4 December 2014 | 1 | Contradicts: no hours booked, and nothing in the file shows it |
+| F-14's tree lifted on 1 August 2016 | 1 | Contradicted the rules when first read: the file reads 10.87 to 10.88 bar at the wellhead for six more weeks, labelled valid. R3 now flags it, from the file alone |
+| Tubing pulled on F-14 and F-12, and F-5's tree lifted, in August 2016 | 3 | Found by R3's new check without being looked for: annulus and wellhead pressures that stay flat for weeks after there was nothing left to measure |
 
 On the 2016 events, the reports confirm the reading made from the file: bullhead kills, as the first step of plugging the wells for good. They correct two details of the table above. On 11 and 31 July the crew was waiting on the cement and pressure-testing it, so the pumping had stopped, and the gauge was cooler from the seawater of the day before. And on 12 July F-15 D's tree was lifted, so its wellhead pressure of zero is no reading.
 
@@ -334,9 +335,20 @@ F-12's gauge failure on 12 October 2010 isn't explained: the last work on the we
 ### Changes made after the records
 
 - **R2 at the wellhead flags a zero pressure again when the wellhead temperature reads nothing either.** After round 1, R2 kept the 275 zero wellhead pressures on days a well wasn't on stream. For 258 of them the reports show there was nothing to read: F-14 before its tree was in service (139 days), F-15 D after its tree was lifted (68), F-12 from the day its tree held 55 bar while the file read zero (34), and F-11 and F-1 C before their data began (13 and 4), while the crew read 28 to 80 bar at the wellhead. On every one of those days the wellhead temperature is zero, within 0.01 of zero, or blank. R2 now flags a zero pressure on such a day, and counts a temperature within 0.01 of zero as zero. That flags 266 of the 275; the 9 it keeps have a working wellhead temperature, and no report covers them. The same tolerance flags 19 wellhead temperatures of under 0.01 °C on F-14 before it had a tree.
-- **Three contradictions stay open.** F-14's downhole readings of 20 to 22 May 2008 and its wellhead pressure after the tree was lifted keep their labels for now. Rules on the production file alone may catch both: one for readings from a gauge before its record begins for good, one for a reading that barely moves for weeks. Feeding the reports to the rules would catch them for certain, but the reports would then stop being a test of the rules. F-1 C's three unbooked hours on 4 December 2014 leave nothing in the file for a rule to find.
+- **Two contradictions were left for rules on the file alone**, below. F-1 C's three unbooked hours on 4 December 2014 leave nothing in the file for a rule to find.
 
 The planted-fault bench, run again after the change, gave identical results.
+
+### Rules from the file alone
+
+The other two contradictions could be fixed by feeding the reports to the rules. That would make the rules depend on a hand-made table that no other field's file comes with, and the reports would stop being a test for those cases. So the first step was to look for checks that use the production file alone and make sense on their own, then score them against the reports.
+
+- **R3: a pressure that barely moves.** A live well's pressure moves by more than 0.05 bar over two weeks: with the rate while it flows, and as it builds or bleeds while it is shut in. R3 now also flags a pressure, downhole, at the wellhead, in the annulus or across the choke, that stays within 0.05 bar for 14 days or more. Temperatures are left out, since a downhole gauge on steady flow can hold within 0.05 °C for weeks: the record has 64 such runs on five producers. Across the whole record, every run the check finds falls after the wells were plugged in 2016: F-15 D's frozen downhole pressure, which R3 already flagged, F-14's and F-5's wellhead pressures after their trees were lifted, and the annulus pressures of F-14 and F-12 after their tubing was pulled and of F-5 after its tree was lifted. That is 208 readings, 125 of them not flagged before. F-14's wellhead pressure prompted the check. The others it found unprompted, and the reports confirm the F-14 and F-12 annulus runs and F-5's wellhead: there was nothing left to measure. F-5's annulus, flat at 0.28 bar, is close to the zero the crew read on their own gauge, so there the check may be flagging a reading that is right, on a well already being plugged. The thresholds sit just clear of live wells: a 10-day window, or a 0.1 bar band, starts to flag readings on producing wells before they were plugged. A test holds that margin.
+- **R1: an isolated burst.** A gauge in service reports every day. R1 now also flags, as suspect, a run of 7 days or fewer of readings with 30 days or more without a reading on each side. Across every measured channel in the record, only F-14's downhole gauge from 20 to 22 May 2008 matches. That is the case that prompted the check, so the reports can't score it independently. Loosening it to runs of 14 days, or gaps of 14 days, adds only two short annulus runs on F-14, one already flagged by R3.
+
+The planted-fault bench gave identical results again, and no item in either review sample changes group.
+
+With these two checks, the rules on the production file alone agree with 29 of the 30 readings checked against the crew's records. Seven of the 29 are cases that shaped a rule, so they don't count as independent support. The one left is F-1 C's unbooked hours on 4 December 2014, which nothing in the file can show. Feeding the reports to the rules, as an optional layer reported separately, is the next step: it would add what the file can't show, and set beside these results it would show what each source contributes.
 
 ## 9. Limits
 
@@ -355,6 +367,5 @@ The planted-fault bench, run again after the change, gave identical results.
 - Plot trusted shut-in downhole pressures over time for each well, as a view of reservoir pressure.
 - Look for abnormal behaviour using only trusted readings.
 - Rebuild F-12's downhole pressure after its gauge failed, from the readings that still work.
-- Try rules on the production file alone for the two open contradictions, and score them against the crew's records.
-- Decide whether a table of well events taken from the reports should feed the rules, as an optional layer reported separately.
+- Add the well events from the reports, such as a tree lifted or a gauge cable cut, as an optional layer with its own reasons, reported beside the rules from the file alone.
 - Use the rest of the release: the reservoir model's PVT tables, for the dashboard's voidage figure, and its history of rates and pressures.

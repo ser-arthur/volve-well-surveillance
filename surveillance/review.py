@@ -149,7 +149,7 @@ GROUPS = (
     Group(
         "R7 physical order", frozenset({"pressure_order", "temperature_order", "choke_range", "hours_range"}), None, 10
     ),
-    Group("R3 held value", frozenset({"held_value"}), None, 37),
+    Group("R3 held value", frozenset({"held_value", "flat_value"}), None, 37),
     Group("R2 wellhead dropout", frozenset({"dropout"}), frozenset({"whp", "wht"}), 23),
     Group(
         "R9 volumes and hours",
@@ -157,6 +157,7 @@ GROUPS = (
         None,
         12,
     ),
+    Group("R1 isolated burst", frozenset({"isolated_burst"}), None, 3),
 )
 
 

@@ -1,7 +1,10 @@
 """Rules R1 to R6. Every count here was first found by a separate route from the raw sheet."""
 
 import pandas as pd
+import pytest
 from helpers import flagged, keys
+
+from surveillance.rules import gauge
 
 
 def test_r1_gauges_fail_for_good_on_f12_and_f14(table):
@@ -105,8 +108,39 @@ def test_r4_a_gauge_coming_back_part_way_through_a_day(table):
 def test_r5_readings_before_first_production_keep_a_note_and_stay_valid(table):
     early = flagged(table, "dhp", "commissioning")
     assert early["well"].value_counts().to_dict() == {"F-14": 151, "F-11": 13, "F-1 C": 12, "F-15 D": 4}
-    assert early["trust"].value_counts().to_dict() == {"failed": 148, "valid": 28, "suspect": 4}
+    assert early["trust"].value_counts().to_dict() == {"failed": 148, "valid": 27, "suspect": 5}
     assert (early.loc[early["reasons"] == "commissioning", "trust"] == "valid").all()
+
+
+def test_r1_an_isolated_burst_is_only_f14_in_may_2008(table):
+    burst = table[table["reasons"].str.split(",").map(lambda r: "isolated_burst" in r)]
+    assert sorted(set(burst["channel"])) == ["dhp", "dht"]
+    expected = [("F-14", "2008-05-20"), ("F-14", "2008-05-21"), ("F-14", "2008-05-22")]
+    assert keys(burst[burst["channel"] == "dhp"]) == expected
+    assert keys(burst[burst["channel"] == "dht"]) == expected
+    assert (burst["trust"] == "suspect").all()
+
+
+def test_r3_flat_pressures_all_fall_after_the_wells_were_plugged(table):
+    flat = table[table["reasons"].str.split(",").map(lambda r: "flat_value" in r)]
+    assert flat.groupby(["channel", "well"]).size().to_dict() == {
+        ("annulus", "F-12"): 29,
+        ("annulus", "F-14"): 38,
+        ("annulus", "F-5"): 14,
+        ("dhp", "F-15 D"): 66,
+        ("whp", "F-14"): 47,
+        ("whp", "F-5"): 14,
+    }
+    assert (flat["date"] >= "2016-07-13").all()
+    assert (flat["reasons"] == "flat_value").sum() == 125
+
+
+@pytest.mark.parametrize(("band", "length", "live_wells_hit"), [(0.05, 14, False), (0.05, 10, True), (0.1, 14, True)])
+def test_r3_flat_thresholds_sit_just_clear_of_live_wells(days, monkeypatch, band, length, live_wells_hit):
+    monkeypatch.setattr(gauge, "FLAT_BAND", band)
+    monkeypatch.setattr(gauge, "FLAT_DAYS", length)
+    found = pd.concat([gauge.flat(days, c) for c in gauge.FLAT_CHANNELS], axis=1).any(axis=1)
+    assert (days.loc[found, "date"] < "2016-07-01").any() == live_wells_hit
 
 
 def test_r6_cold_readings(table):

@@ -66,9 +66,10 @@ def test_the_draw_fills_each_group_it_can(drawn):
         "R9 volumes and hours": 12,
         "R11 field-wide hold": 8,
         "R6 cold reading": 2,
+        "R1 isolated burst": 1,
     }
     assert drawn["group"].value_counts().to_dict() == expected
-    assert len(drawn) == 177
+    assert len(drawn) == 178
 
 
 def test_the_draw_is_repeatable(table, sample, drawn):
